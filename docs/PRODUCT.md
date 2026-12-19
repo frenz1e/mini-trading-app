@@ -49,6 +49,7 @@ page with a price chart, and a watchlist.
 | Chart | Lightweight Charts | Built for financial charts; updates the latest point live. |
 | UI | Tailwind CSS + shadcn/ui | Accessible components copied into the repo, with our own theme; a base the team can extend. |
 | Backend | Node.js + Fastify | Serves the stock list and the price history over HTTP. |
+| Backend build | tsx in development, tsdown for production | Production runs JavaScript, not TypeScript; tsdown bundles `shared` into the backend. |
 | Socket | Socket.IO | Reconnection, per-stock subscriptions and typed events out of the box. |
 | Validation | Zod, in `shared` | API responses and socket messages are checked at the boundary. |
 | Quality | ESLint, Prettier, Vitest | Linting, formatting and tests. |

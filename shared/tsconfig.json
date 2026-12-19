@@ -1,0 +1,10 @@
+// shared runs wherever its consumers run, so it gets only what both the
+// browsers of the frontend build and Node provide: ES2022, no DOM, no Node.
+{
+  "extends": "../tsconfig.base.json",
+  "compilerOptions": {
+    "target": "es2022",
+    "lib": ["es2022"]
+  },
+  "include": ["src"]
+}

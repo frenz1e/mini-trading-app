@@ -1,3 +1,7 @@
 # Worktrees created by the /ticket skill
 .claude/worktrees/
 .DS_Store
+
+# Dependencies and build output
+node_modules/
+dist/

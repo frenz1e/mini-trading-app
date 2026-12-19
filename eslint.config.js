@@ -1,0 +1,154 @@
+import js from '@eslint/js';
+import { defineConfig, globalIgnores } from 'eslint/config';
+import eslintConfigPrettier from 'eslint-config-prettier/flat';
+import reactHooks from 'eslint-plugin-react-hooks';
+import { reactRefresh } from 'eslint-plugin-react-refresh';
+import tseslint from 'typescript-eslint';
+
+/**
+ * @typedef {import('eslint/config').ConfigObject} ConfigObject
+ * @typedef {{ regex: string, message: string }} ImportPattern
+ */
+
+// Import boundaries, from docs/ARCHITECTURE.md. `no-restricted-imports`
+// checks the import path as written, not the file it resolves to.
+//
+// An import leaves its folder either through the `@/` alias or by climbing
+// with `..`. A relative path is checked by counting its leading `..`: a file
+// `depth` folders below a boundary may climb at most `depth` folders. Globs
+// cannot count, so every depth up to MAX_DEPTH gets its own block. The last
+// block also covers deeper files and holds them to its own limit: stricter
+// than needed, never looser.
+//
+// frontend and backend need no rule against importing each other: neither
+// depends on the other, so pnpm leaves the other package unresolvable and
+// tsc fails such an import.
+const MAX_DEPTH = 4;
+
+/**
+ * A relative path that climbs `levels` folders or more.
+ * @param {number} levels
+ * @returns {string}
+ */
+function climbing(levels) {
+  return String.raw`^(?:\.\.(?:/|$)){${String(levels)}}`;
+}
+
+/**
+ * Restricts the imports of every file under `root`, a glob of boundary
+ * folders. Blocks that match the same file replace each other's
+ * `no-restricted-imports` options instead of merging them, so `patterns`
+ * holds everything the files under `root` are restricted by.
+ * @param {string} root
+ * @param {ImportPattern[]} patterns
+ * @param {string} climbingMessage
+ * @returns {ConfigObject[]}
+ */
+function restrictImports(root, patterns, climbingMessage) {
+  /** @type {ConfigObject[]} */
+  const blocks = [];
+  for (let depth = 0; depth <= MAX_DEPTH; depth++) {
+    const folders = '*/'.repeat(depth) + (depth === MAX_DEPTH ? '**/' : '');
+    blocks.push({
+      files: [`${root}/${folders}*.{ts,tsx}`],
+      rules: {
+        'no-restricted-imports': [
+          'error',
+          {
+            patterns: [
+              ...patterns,
+              { regex: climbing(depth + 1), message: climbingMessage },
+            ],
+          },
+        ],
+      },
+    });
+  }
+  return blocks;
+}
+
+/** @type {ImportPattern} */
+const deepFeatureImport = {
+  regex: '^@/features/[^/]+/',
+  message: 'Import a feature only through its index.ts: "@/features/<name>".',
+};
+
+const leavingTopLevelFolder =
+  'Import from another top-level folder through "@/", not by a relative path.';
+const leavingSrc = 'A relative import must not leave src/.';
+
+export default defineConfig(
+  globalIgnores(['**/dist/', '.claude/worktrees/']),
+  {
+    extends: [js.configs.recommended, tseslint.configs.strictTypeChecked],
+    languageOptions: {
+      parserOptions: { projectService: true },
+    },
+  },
+  {
+    files: ['frontend/src/**/*.{ts,tsx}'],
+    extends: [reactHooks.configs.flat.recommended, reactRefresh.configs.vite()],
+  },
+
+  // frontend/src: every top-level folder, app/ included. The blocks after
+  // this one replace it for the folders they cover.
+  restrictImports('frontend/src/*', [deepFeatureImport], leavingTopLevelFolder),
+  restrictImports(
+    'frontend/src/{components,hooks,lib}',
+    [
+      {
+        regex: '^@/features(?:/|$)',
+        message: 'components/, hooks/ and lib/ never import from features/.',
+      },
+    ],
+    leavingTopLevelFolder,
+  ),
+  // A feature folder is a boundary of its own: a relative path must not
+  // reach into another feature.
+  restrictImports(
+    'frontend/src/features/*',
+    [deepFeatureImport],
+    'Import from outside the feature through "@/".',
+  ),
+  {
+    // Files directly in frontend/src, such as main.tsx.
+    files: ['frontend/src/*.{ts,tsx}'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            deepFeatureImport,
+            {
+              regex: String.raw`^\./[^/]+/`,
+              message: 'Import from a top-level folder through "@/".',
+            },
+            { regex: climbing(1), message: leavingSrc },
+          ],
+        },
+      ],
+    },
+  },
+
+  restrictImports('backend/src', [], leavingSrc),
+
+  // shared is compiled by its consumers: inside it, `@/` would point to the
+  // src/ of whichever package compiles it. Its own package name would resolve
+  // too, through its `exports`.
+  restrictImports(
+    'shared/src',
+    [
+      {
+        regex: '^@/',
+        message: 'shared uses relative imports only: "@/" is not its own.',
+      },
+      {
+        regex: '^shared(?:/|$)',
+        message: 'Inside shared, import its modules by a relative path.',
+      },
+    ],
+    leavingSrc,
+  ),
+
+  eslintConfigPrettier,
+);

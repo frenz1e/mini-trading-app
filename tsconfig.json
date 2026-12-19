@@ -1,0 +1,12 @@
+// Lets editors and the ESLint project service find the config files'
+// projects. A file belongs to the nearest tsconfig.json that includes it; the
+// config files are covered by tsconfig.node.json files instead, which are
+// found only through these references. Nothing is built from here:
+// `pnpm typecheck` runs `tsc --noEmit` on every project.
+{
+  "files": [],
+  "references": [
+    { "path": "./tsconfig.node.json" },
+    { "path": "./frontend/tsconfig.node.json" }
+  ]
+}

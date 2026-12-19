@@ -1,0 +1,15 @@
+// The app code and its tests. ES2022 matches the browsers Vite builds for
+// by default (Chrome 111, Firefox 114, Safari 16.4).
+{
+  "extends": "../tsconfig.base.json",
+  "compilerOptions": {
+    "target": "es2022",
+    "lib": ["es2022", "dom"],
+    "jsx": "react-jsx",
+    "types": ["vite/client"],
+    "paths": {
+      "@/*": ["./src/*"]
+    }
+  },
+  "include": ["src"]
+}

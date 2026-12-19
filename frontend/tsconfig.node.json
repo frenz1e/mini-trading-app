@@ -1,0 +1,10 @@
+// The config files of the frontend. They run in Node 24, not in the browser.
+{
+  "extends": "../tsconfig.base.json",
+  "compilerOptions": {
+    "target": "es2025",
+    "lib": ["es2025"],
+    "types": ["node"]
+  },
+  "include": ["vite.config.ts"]
+}

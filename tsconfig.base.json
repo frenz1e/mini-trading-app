@@ -1,0 +1,16 @@
+// Options every project shares. Each project sets its own `target`, `lib`
+// and `types`, because they describe where its code runs.
+{
+  "compilerOptions": {
+    "module": "esnext",
+    "moduleResolution": "bundler",
+    "moduleDetection": "force",
+    "verbatimModuleSyntax": true,
+    "isolatedModules": true,
+    "strict": true,
+    "noUncheckedSideEffectImports": true,
+    "skipLibCheck": true,
+    "noEmit": true,
+    "types": []
+  }
+}

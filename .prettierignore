@@ -1,0 +1,7 @@
+# Prettier formats code and config only. The docs are written by hand, and
+# docs/PRODUCT.md and docs/ROADMAP.md belong to the user.
+*.md
+pnpm-lock.yaml
+
+# node_modules and dist are ignored through .gitignore, which Prettier reads
+# as well.

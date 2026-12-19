@@ -21,6 +21,8 @@ in [ARCHITECTURE.md](ARCHITECTURE.md).
 
 The environment the later stages build on.
 
+Details: [stages/01-foundation.md](stages/01-foundation.md)
+
 Done when:
 
 - The AI setup and the docs are committed first, before any code.
