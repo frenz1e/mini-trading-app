@@ -24,6 +24,7 @@ page with a price chart, and a watchlist.
 
 - Our own backend simulates the market: the stock list, price history and live
   price updates over a socket.
+- The market is the 100 stocks of the S&P 100, all priced in USD.
 - The simulated data behaves like a real service, live updates included.
 
 ## Out of scope
@@ -35,6 +36,8 @@ page with a price chart, and a watchlist.
 ## Constraints
 
 - Code a team will keep building on: quality and scalability matter.
+- Every stock's price updates at least 5 times a second; the UI stays smooth
+  under the full stream.
 
 ## Tech stack
 

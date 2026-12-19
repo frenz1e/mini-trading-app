@@ -150,7 +150,9 @@ does not exist and 500 `INTERNAL_ERROR` for a failure of the server.
 - How long each period is, its interval and where its candles start are the
   backend's choice. Each period has one interval, the same in every answer,
   while periods differ in it. The history states its interval, and the
-  frontend keeps no table of intervals of its own.
+  frontend keeps no table of intervals of its own. The backend's current
+  choice is in
+  [stages/04-price-simulation.md](stages/04-price-simulation.md#periods).
 
 ### The current price
 
@@ -163,10 +165,16 @@ does not exist and 500 `INTERNAL_ERROR` for a failure of the server.
 
 ### Ticks
 
-- A tick is one change of a stock's price: the new price and its time.
+- A tick is one update of a stock's price: the price and its time. Its price
+  may equal the previous tick's, so a client tells a change by comparing
+  prices, not by a tick arriving.
 - The ticks of one stock have strictly increasing times and arrive in that
-  order. They come regularly, at least once per the shortest interval of a
-  period, so that no candle is empty; how often is the backend's choice.
+  order. Every stock ticks at least 5 times in any second, so that any
+  subscription, even to a single stock, is a dense stream to check the
+  frontend's performance under, and no candle is empty.
+- After the server stalls, it fills the missed time with one tick per candle
+  of the shortest interval and sends them like any other, so no candle is
+  empty after a stall either.
 - The live candle follows the ticks later than the history's `asOf`. A tick
   before `last.time + interval` updates the last candle: close becomes its
   price, and high and low widen to it. A later tick opens the candle at
@@ -174,7 +182,10 @@ does not exist and 500 `INTERNAL_ERROR` for a failure of the server.
   at its price.
 - The backend builds its current candle by the same rule, so the chart agrees
   with a history fetched later. Both sides run one function from `shared`,
-  written by the stage that needs it first.
+  `applyTick`: given the last candle, the interval and a tick, it returns the
+  candle the tick belongs to, which replaces the last one when it starts at
+  the same time and is appended otherwise. Ignoring a tick that is not later
+  than `asOf` is the caller's part.
 
 ### Subscriptions
 
@@ -317,6 +328,17 @@ Why feature folders:
 - The market data source is the one interface. The simulator implements it; a
   real market data provider could replace it, and tests use it to substitute
   the data.
+- It answers synchronously: the contract has the backend build its current
+  candle by the shared rule, so the candles are in the backend's memory
+  whatever feeds them.
+- The market lives in memory. At every start each stock gets a year of
+  history from one price path, and its live ticks extend that path; every
+  period's candles are folded from it, so the periods agree with each other.
+  Nothing survives a restart, and one backend process is one market. Why:
+  [stages/04-price-simulation.md](stages/04-price-simulation.md).
+- The market's clock and its random numbers are passed in, so tests move it
+  by hand; its timer is started and stopped by whoever builds the server. A
+  tick listener must not throw: the exception leaves the market's `advance`.
 - No use-case classes, repositories, DTO mappers or DI container: there is no
   database and no external service, so they would add layers without a payoff.
 

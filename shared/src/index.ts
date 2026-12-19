@@ -1,3 +1,4 @@
+export { applyTick } from './candles';
 export {
   apiErrorResponseSchema,
   type ApiErrorCode,

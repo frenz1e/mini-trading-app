@@ -72,6 +72,8 @@ Done when:
 
 The core of the simulated market: how prices move.
 
+Details: [stages/04-price-simulation.md](stages/04-price-simulation.md)
+
 Depends on: Contract.
 
 Not in this ticket: serving the data over HTTP or the socket (Market API);
@@ -112,6 +114,8 @@ Not in this ticket: the screens (Stock list, Stock detail).
 Done when:
 
 - The frontend receives live prices over the socket.
+- It keeps up with the full stream: every stock at once, each updating
+  several times a second.
 - A lost connection is visible to the user, and the app recovers on its own when
   the connection returns.
 
@@ -127,7 +131,8 @@ Not in this ticket: the star and the watchlist view (Watchlist), the chart
 Done when:
 
 - The list shows the name and the current price of each stock.
-- Prices update live.
+- Prices update live, and the list stays smooth with every stock updating at
+  once.
 - Opening a stock goes to its detail page.
 - Loading and error states are shown.
 
@@ -142,7 +147,7 @@ Done when:
 - The detail page of a stock shows its live price.
 - A chart shows the history for the selected period: 1D, 1W, 1M, 3M, 1Y.
 - The price change over the selected period is shown.
-- The chart follows the live price.
+- The chart follows the live price and stays smooth under the stream.
 - Loading and error states are shown.
 - The address of a stock that does not exist shows a "not found" page.
 
