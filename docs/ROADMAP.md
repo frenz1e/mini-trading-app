@@ -37,6 +37,8 @@ Done when:
 
 The contract between the frontend and the backend.
 
+Details: [stages/02-contract.md](stages/02-contract.md)
+
 Depends on: Foundation.
 
 Not in this ticket: the code that serves or uses the contract (Market API and
@@ -91,6 +93,7 @@ Not in this ticket: anything in the frontend.
 Done when:
 
 - It returns the list of stocks with their current prices.
+- It returns one stock by its ticker.
 - It returns the price history of a stock for every period.
 - It sends live price updates over a socket.
 - Responses and socket messages follow the schemas from Contract.
@@ -135,7 +138,7 @@ Not in this ticket: the star (Watchlist).
 Done when:
 
 - The detail page of a stock shows its live price.
-- A chart shows the history for the selected period: 1D, 1W, 1M, 3M, 1Y, 5Y.
+- A chart shows the history for the selected period: 1D, 1W, 1M, 3M, 1Y.
 - The price change over the selected period is shown.
 - The chart follows the live price.
 - Loading and error states are shown.

@@ -149,6 +149,24 @@ export default defineConfig(
     ],
     leavingSrc,
   ),
+  {
+    // The backend hands the schemas of shared to Fastify as JSON Schema, so
+    // they use no refinements, transforms or overwrites, which the conversion
+    // drops or cannot convert. Matching the property also catches the
+    // functions of the `z` namespace, such as `z.transform`.
+    files: ['shared/src/**/*.ts'],
+    rules: {
+      'no-restricted-syntax': [
+        'error',
+        {
+          selector:
+            'MemberExpression[property.name=/^(?:refine|superRefine|check|transform|overwrite|preprocess|trim|toLowerCase|toUpperCase|normalize)$/]',
+          message:
+            'Schemas in shared must convert to JSON Schema: z.toJSONSchema drops a refinement, an overwrite or a preprocess without a warning and cannot convert a transform. Write a rule that needs more than a shape in docs/ARCHITECTURE.md.',
+        },
+      ],
+    },
+  },
 
   eslintConfigPrettier,
 );

@@ -50,23 +50,144 @@ Why: production must not execute TypeScript. Rejected:
   need a build of its own.
 - Turborepo or Nx: a task runner for three packages that pnpm already runs.
 
-## HTTP between the frontend and the backend
+## HTTP and the socket between the frontend and the backend
 
-- HTTP routes live under `/api`. The frontend calls them by relative addresses.
-  In development the Vite dev server proxies `/api` to the backend, so there is
+- HTTP routes live under `/api`, and so does the socket: Socket.IO at
+  `/api/socket.io`. The frontend calls them by relative addresses. In
+  development the Vite dev server proxies `/api` to the backend, so there is
   no CORS; in production the frontend and the API must share one origin, for
-  example behind a reverse proxy.
+  example behind a reverse proxy. Why the socket is under `/api` too: one
+  proxy rule covers everything the frontend sends to the backend.
 - A route's response schema is its shared Zod schema converted with
   `z.toJSONSchema` to draft-07, the draft Fastify's serializer takes; Zod's
   default, draft 2020-12, names definitions and tuples differently. Fastify
   serializes the reply by the schema and drops unknown fields, but does not
   validate it: handlers are held to the shared types at compile time.
-- The frontend parses every response with its shared schema; a response that
-  does not match is an error.
+- The socket's events and their payloads are typed by the event maps in
+  `shared`, which Socket.IO's server and client take as type parameters;
+  `shared` does not depend on Socket.IO.
+- The receiving side checks every message with its shared schema, whatever
+  its TypeScript type says:
+  - the frontend parses every response: a 2xx by the route's schema, any
+    other by the error schema. A body that does not match is an error, shown
+    as a general one;
+  - the frontend parses every socket message; one that does not match is
+    dropped and logged, and the connection stays;
+  - the backend checks the parameters and the query of every request and
+    every message a client sends over the socket.
+- The schemas express only what JSON Schema can: no refinements,
+  transforms, preprocessing or overwrites. `z.toJSONSchema` throws on a
+  transform but drops the others without a warning, so Fastify would not
+  apply them. ESLint's `no-restricted-syntax` forbids in `shared/src`
+  `.refine`, `.superRefine`, `.check`, `.transform`, `z.preprocess`,
+  `.overwrite` and the string overwrites `.trim`, `.toLowerCase`,
+  `.toUpperCase` and `.normalize`. A rule that needs more than a shape is
+  written in this document instead.
+- Objects drop unknown fields instead of rejecting them, which is Zod's
+  default: no strict objects.
+- A collection answers with an object that holds the list, such as
+  `{ stocks }`; one resource answers with the resource itself.
 - Ports come from the environment, one variable per port: `BACKEND_PORT` and
   `BACKEND_HOST` for the backend, `FRONTEND_PORT` for the frontend, whose `/api`
   proxy follows `BACKEND_PORT`. Why: a second copy of the app, such as a
   ticket's worktree, runs next to the first.
+
+## The contract
+
+Its fields and types are the schemas in [`shared/src`](../shared/src); this
+section holds what they don't show. Why it is built this way:
+[stages/02-contract.md](stages/02-contract.md).
+
+### Addresses
+
+| Address | Answer | Errors |
+|---|---|---|
+| `GET /api/stocks` | Every stock of the market, with its current price | |
+| `GET /api/stocks/:symbol` | One stock, with its current price | 404 `STOCK_NOT_FOUND` |
+| `GET /api/stocks/:symbol/history?period=` | The candles of the period | 404 `STOCK_NOT_FOUND`, 400 `INVALID_REQUEST` |
+| Socket `/api/socket.io` | `subscribe` and `unsubscribe` from the client, `tick` from the server | |
+
+Any address under `/api` may also answer 404 `NOT_FOUND` for a route that
+does not exist and 500 `INTERNAL_ERROR` for a failure of the server.
+
+### Errors
+
+- Every answer under `/api` that is not 2xx has the error body, Fastify's own
+  errors included. Each code has one status: `STOCK_NOT_FOUND` and
+  `NOT_FOUND` 404, `INVALID_REQUEST` 400, `INTERNAL_ERROR` 500.
+- The code says what happened; the message is for developers and logs. The
+  frontend picks the text it shows by the code.
+- The socket reports no errors: a message from a client that does not match
+  its schema, and an unknown ticker, are ignored.
+
+### Values
+
+- A stock is identified by its ticker: unique in the market and matched
+  exactly, so `aapl` is not `AAPL`. It is the stock's id in addresses and
+  messages.
+- A price is a number in the stock's currency, an ISO 4217 code carried by the
+  stock. The server rounds every price to the currency's minor unit, cents for
+  USD; the frontend formats prices by the currency and does not round them.
+- Times are Unix milliseconds, UTC, by the server's clock. The client never
+  compares them with its own clock, which may differ: where a tick goes on the
+  chart depends on the server's times alone.
+
+### Candles
+
+- The history of a period is a list of candles, oldest first, each
+  `interval` milliseconds long. They are contiguous: each starts where the
+  previous one ends, and there are no gaps, because the simulated market
+  trades around the clock.
+- A candle's `time` is the start of its interval. It holds the ticks of that
+  interval: open is the first tick's price, close the last one's, high and low
+  the highest and the lowest.
+- The last candle is the current, unfinished interval. It holds every tick up
+  to `asOf`, the time of the latest tick the history includes, so
+  `last.time <= asOf < last.time + interval`, and its close is the current
+  price.
+- The first candle opens the period: the change over the period is counted
+  from its open.
+- How long each period is, its interval and where its candles start are the
+  backend's choice. Each period has one interval, the same in every answer,
+  while periods differ in it. The history states its interval, and the
+  frontend keeps no table of intervals of its own.
+
+### The current price
+
+- A stock's current price is the price of its latest tick.
+- Every source of a price carries its time: a stock its `price` and `asOf`, a
+  history the close of its last candle and `asOf`, a tick its `price` and
+  `time`. For each stock the client keeps the price with the latest time and
+  ignores one that is not later, so a tick or an answer that arrives twice or
+  late changes nothing.
+
+### Ticks
+
+- A tick is one change of a stock's price: the new price and its time.
+- The ticks of one stock have strictly increasing times and arrive in that
+  order. They come regularly, at least once per the shortest interval of a
+  period, so that no candle is empty; how often is the backend's choice.
+- The live candle follows the ticks later than the history's `asOf`. A tick
+  before `last.time + interval` updates the last candle: close becomes its
+  price, and high and low widen to it. A later tick opens the candle at
+  `last.time + n × interval` that contains it, with open, high, low and close
+  at its price.
+- The backend builds its current candle by the same rule, so the chart agrees
+  with a history fetched later. Both sides run one function from `shared`,
+  written by the stage that needs it first.
+
+### Subscriptions
+
+- A client receives the ticks of the stocks it is subscribed to and no
+  others. Subscriptions belong to the connection: the server forgets them
+  when it drops, and the client subscribes again after every connect.
+- On subscribe, the server sends at once the latest tick of every stock the
+  subscription adds, then each new tick. A repeated tick is harmless: the
+  current price and the live candle both ignore it, as described above.
+- Subscribing to a stock twice, or unsubscribing from one that is not
+  subscribed, changes nothing.
+- Ticks missed while the connection was down are not sent again. After a
+  reconnect the client fetches again the history it was following.
 
 ## The `@/` alias
 
