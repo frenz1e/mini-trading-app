@@ -89,6 +89,15 @@ export default defineConfig(
     files: ['frontend/src/**/*.{ts,tsx}'],
     extends: [reactHooks.configs.flat.recommended, reactRefresh.configs.vite()],
   },
+  {
+    // shadcn's components keep the structure its CLI gives them (AGENTS.md),
+    // and some export their variants next to the component, as button.tsx
+    // exports buttonVariants. Fast Refresh cannot update such a file in place:
+    // when it changes, Vite passes the update on to the files that import it,
+    // and those refresh instead.
+    files: ['frontend/src/components/ui/**/*.{ts,tsx}'],
+    rules: { 'react-refresh/only-export-components': 'off' },
+  },
 
   // frontend/src: every top-level folder, app/ included. The blocks after
   // this one replace it for the folders they cover.

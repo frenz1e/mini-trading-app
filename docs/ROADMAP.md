@@ -55,6 +55,8 @@ Done when:
 
 The look of the app and the frame every screen is placed in.
 
+Details: [stages/03-visual-base.md](stages/03-visual-base.md)
+
 Depends on: Foundation.
 
 Not in this ticket: the content and the data of the screens; components — each
@@ -187,18 +189,18 @@ The steps below follow that.
    1. The monorepo with its packages and tools.
    2. Smoke check: the frontend shows an empty page, the backend answers a
       health route, both use the example schema from `shared`.
-3. In parallel, one `/ticket` each:
+3. In parallel, one each:
    - Stage 2 · Contract.
    - Stage 3 · Visual base.
-4. Stage 4 · Price simulation — `/ticket`.
-5. Stage 5 · Market API — `/ticket`.
-6. Stage 6 · Live prices — `/ticket`.
-7. In parallel, one `/ticket` each:
+4. Stage 4 · Price simulation.
+5. Stage 5 · Market API.
+6. Stage 6 · Live prices.
+7. In parallel, one each:
    - Stage 7 · Stock list.
    - Stage 8 · Stock detail.
-8. Stage 9 · Watchlist — `/ticket`.
-9. Stage 10 · Polish — `/ticket`.
-10. Stage 11 · Delivery — done directly.
+8. Stage 9 · Watchlist.
+9. Stage 10 · Polish.
+10. Stage 11 · Delivery.
 
 Steps 4–6 each build on the previous one. Stock list and Stock detail can run
 in parallel: both build on Live prices, and their addresses already exist from

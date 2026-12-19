@@ -209,6 +209,14 @@ does not exist and 500 `INTERNAL_ERROR` for a failure of the server.
 - Node 24 is pinned by `.nvmrc` and `engines`; `.npmrc` sets `engine-strict`,
   because pnpm 9 otherwise only warns when the project's own `engines` does not
   match.
+- Prettier sorts Tailwind classes through `prettier-plugin-tailwindcss`, which
+  reads the theme from `frontend/src/index.css`, the `cn` and `cva` calls
+  included; `pnpm check` fails on an unsorted class list.
+- shadcn's files in `frontend/src/components/ui` keep the structure its CLI
+  gives them. A lint rule they break is turned off for that folder alone, with
+  the reason in `eslint.config.js`; today that is only
+  `react-refresh/only-export-components`, because a component file exports its
+  variants next to it. Prettier formats them like any other file.
 
 ## Frontend: feature folders
 
@@ -219,7 +227,8 @@ Code in `frontend/src/` is grouped by feature:
 - `components/`, `hooks/`, `lib/` — code used by more than one feature: UI
   components (shadcn adds its own to `components/ui`), hooks, utilities and
   clients.
-- `app/` — the router and the providers.
+- `app/` — the routes, the providers and the frame every page is placed in:
+  the layout, the "not found" page and the error page.
 
 Code starts inside its feature and moves to `components/`, `hooks/` or `lib/`
 once a second feature needs it.
@@ -245,6 +254,61 @@ Why feature folders:
   both screens.
 - Folders per file type (`components/`, `hooks/`, `services/` for everything)
   were rejected: they spread one feature's code over the whole project.
+
+## Frontend: addresses
+
+| Address | Page |
+|---|---|
+| `/` | The stock list |
+| `/stocks/:symbol` | The stock detail; the ticker as the address has it, matched exactly |
+| any other | "Page not found" |
+
+- React Router runs in data mode. The routes are declared once, as a list of
+  route objects: the app runs it in a browser router, the tests in a memory
+  router. Why data mode: scroll restoration and route error boundaries.
+  Framework mode was rejected — a Vite plugin and file routes for three
+  addresses, with no server rendering to need them; declarative mode has no
+  scroll restoration.
+- The detail's address mirrors the API's, `/api/stocks/:symbol`.
+- No address of the frontend starts with `/api`: the dev proxy, and in
+  production the shared origin, send those to the backend.
+- The addresses are the client's: a server that serves the built frontend
+  answers every address outside `/api` with `index.html`. Vite's dev server and
+  preview already do, dotted paths such as `/stocks/BRK.B` included.
+- A page that throws while rendering is replaced by the error page inside the
+  layout, so the header stays.
+
+## Frontend: the theme
+
+- Every colour is a CSS variable in `frontend/src/index.css`, defined for the
+  light and the dark theme under the same names: shadcn's, plus `up` and `down`
+  for a price that went up or down. Components use them through Tailwind
+  (`bg-background`, `text-up`) and never Tailwind's palette colours, so the
+  palette and the dark theme change in one place.
+- Text meets WCAG AA on every surface it is shown on, in both themes, and every
+  colour lies inside sRGB, so the contrast does not depend on how a browser maps
+  a wider colour to the screen.
+- Up and down are never told by colour alone: a screen shows a sign or an arrow
+  too.
+- Numbers that change live use tabular figures (`tabular-nums`), so their width
+  does not jump as they change. The font is Inter, served by the app itself.
+- One corner radius, `--radius`: Tailwind's own radius sizes are cleared and
+  every `rounded-*` derives from it.
+- The dark theme is the class `dark` on `<html>`, together with the CSS
+  `color-scheme`, which the browser's own scrollbars and controls follow.
+- The theme follows the device's setting until the user picks one with the
+  toggle in the header; the pick is saved in localStorage under the key
+  `theme`, as `light` or `dark`, and any other value counts as nothing saved.
+- Two places read that key and set `<html>`, and they must agree: an inline
+  script in `frontend/index.html`, which applies the theme before the first
+  paint, and the `theme` feature, which takes over once the app runs. The
+  app's module script is deferred and, in development, the CSS arrives with it,
+  so without the inline script a dark page would first paint light.
+- The feature reads the saved pick once, as the page loads, and keeps it in
+  memory: the toggle works for the page's lifetime when storage is blocked, and
+  another tab sees a new pick on its next load.
+- Code that needs a colour as a value, such as the chart, reads the variable
+  from the document and reads it again when the theme changes.
 
 ## Backend: the domain apart from the transport
 

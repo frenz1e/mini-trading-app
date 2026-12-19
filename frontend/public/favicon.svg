@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+  <!--
+    The app's mark. The header draws the same shape in src/app/layout.tsx with
+    the theme's colours; keep the two in step. A favicon cannot read the page's
+    theme, so its colours are the light theme's primary and primary-foreground
+    from src/index.css.
+  -->
+  <rect width="32" height="32" rx="8" fill="#004ad1" />
+  <path
+    d="M7 21l6-6 4 4 8-8M19 11h6v6"
+    fill="none"
+    stroke="#f8fafc"
+    stroke-width="3"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+  />
+</svg>
