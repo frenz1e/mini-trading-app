@@ -102,7 +102,7 @@ theme with the toggle. Rejected:
   loads, from the saved choice or the device's setting. The app's module script
   is deferred, so applying the theme there would paint the light theme first.
 - The choice is saved under one localStorage key as `light` or `dark`. No saved
-  value means the device's setting. The inline script and the theme feature both
+  value means the device's setting. The inline script and the theme store both
   read the key, so they must use the same key and values.
 - The app treats the theme as a browser setting, not app state. It reads the
   setting through React's `useSyncExternalStore`, from localStorage and the
@@ -131,9 +131,9 @@ theme with the toggle. Rejected:
 ### shadcn
 
 - Set up with its CLI, on the Radix base.
-- Its files in `components/ui` keep the structure the CLI gives them
+- Its files in `shared/ui` keep the structure the CLI gives them
   (`AGENTS.md`). Any lint rule those files break is turned off for
-  `components/ui` only, with the reason next to it in the ESLint config.
+  `shared/ui` only, with the reason next to it in the ESLint config.
 - Prettier sorts Tailwind classes through the Tailwind plugin, and
   `pnpm check` checks the order.
 
@@ -153,12 +153,10 @@ theme with the toggle. Rejected:
 
 ### Where the code lives
 
-- The pages live in the `asset-list` and `asset-detail` feature folders and are
-  exported through each folder's `index.ts`. Stages 7 and 8 fill them in without
-  touching the router or each other.
-- `app/` holds the layout, the not-found page, the error page and the routes.
-- The theme is a feature of its own. The layout shows its toggle, and the Stage 8
-  chart reads the current theme from it.
+The [frontend layers](../ARCHITECTURE.md#frontend-simplified-feature-sliced-design)
+keep the layout and routes in the app and the screens in pages. The layout
+shows the theme toggle. The toggle and the Stage 8 chart can read the
+shared theme independently.
 
 ### Type
 

@@ -6,23 +6,19 @@ These rules are for code we write. Code that a library or tool generates or copi
 
 ## Project Docs
 
-This section is specific to this project. Its intent and its design live in `docs/`. Read `docs/PRODUCT.md` and `docs/ARCHITECTURE.md` before starting work.
+Read `docs/PRODUCT.md` and `docs/ARCHITECTURE.md` before starting work. Consult `docs/ROADMAP.md` when planning or working on a roadmap stage.
 
 | Doc | What it holds | Who changes it |
 |---|---|---|
 | `docs/PRODUCT.md` | What the app does and does not do | The user. Propose a change; do not make it. |
 | `docs/ROADMAP.md` | The stages, their order and their "Done when" | The user. A ticket only adds the `Details:` link to its stage. |
 | `docs/ARCHITECTURE.md` | How the system is built now | Whoever changes the code, in the same change. |
-| `docs/stages/` | The details of one roadmap stage | The ticket of that stage. |
 
-`docs/ARCHITECTURE.md` holds only what the code does not show:
-- why things are built the way they are, and the alternatives that were rejected;
-- rules that hold across several places, such as how the client and the server keep prices in sync;
-- what is intended, so that it can be told apart from what is accidental.
+Keep `docs/ARCHITECTURE.md` self-contained. Record intentional behaviour, decisions, rationale, relevant rejected alternatives and rules that span modules. Explain them directly without relying on ticket history.
 
 The shape of the contract — fields and types — lives in the schemas in `shared`; the document links to them instead of repeating them. No retelling of the code: folder lists, file lists and type definitions stay in the code.
 
-After a task, check each doc against what was done. Fix `docs/ARCHITECTURE.md` in the same change; for `docs/PRODUCT.md` and `docs/ROADMAP.md`, ask the user. A finished task leaves no doc that disagrees with the code.
+Before finishing, check the change against `docs/PRODUCT.md` and `docs/ARCHITECTURE.md`. Check `docs/ROADMAP.md` if the task affects a stage. Update the architecture in the same change and ask the user about any necessary product or roadmap changes.
 
 ## External Services
 

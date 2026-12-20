@@ -60,30 +60,25 @@ Why: production must not execute TypeScript. Rejected:
   there is no CORS; in production the frontend and the API must share one
   origin, for example behind a reverse proxy. Why the socket is under `/api`
   too: one proxy rule covers everything the frontend sends to the backend.
-- WebSocket is the socket's only transport, on the server and the client:
-  the server refuses long-polling. With `BACKEND_HOST=localhost` Fastify
-  listens on every address `localhost` resolves to, and its servers for the
-  other addresses pass only WebSocket upgrades on to the one Socket.IO is
-  attached to, so a long poll there would reach Fastify's routes instead.
-  Why: [stages/05-market-api.md](stages/05-market-api.md#websocket-only).
-- The server pings every 5 s and waits 5 s for the pong. The client takes
-  both values from the handshake and closes a connection that has had no
-  ping for 10 s, so they set how soon the frontend shows a silent loss of the
-  connection. Why:
-  [stages/06-live-prices.md](stages/06-live-prices.md#a-heartbeat-of-5-s-and-5-s).
+- Use WebSocket only on both ends. With `BACKEND_HOST=localhost`, Fastify
+  can listen on several addresses. Only one server hosts Socket.IO. The
+  others forward WebSocket upgrades but would route long polls to Fastify.
+  All target browsers support WebSocket, so no fallback routing is needed.
+- The server pings every 5 s and allows 5 s for a pong. The client learns
+  both values in the handshake and detects a silent loss after 10 s without
+  a ping. Watching ticks would fail when no assets are subscribed. A tab
+  frozen that long may disconnect and reconnect when it wakes.
 - A route's schemas — its parameters, its query and its answer — are shared
   Zod schemas converted with `z.toJSONSchema` to draft-07, the draft
   Fastify's Ajv and serializer take; Zod's default, draft 2020-12, names
   definitions and tuples differently. Fastify validates the parameters and
   the query before the handler runs, and with Ajv's defaults it removes an
-  unknown query parameter instead of rejecting it. It serializes the reply
-  by its schema and drops unknown fields, but does not validate it:
-  handlers are held to the shared types at compile time.
-- A route's types are the inferred types of the same shared schemas, paired
-  with them by hand; the tests parse every answer with its shared schema,
-  which catches a wrong pair. Rejected: a Zod type provider, which needs
-  OpenAPI packages as peers for three routes. Why:
-  [stages/05-market-api.md](stages/05-market-api.md#fastify-checks-requests-and-serializes-answers-by-the-shared-schemas).
+  unknown query parameter. A repeated `period` fails validation. Fastify
+  drops unknown fields during response serialization. Response types are
+  checked at compile time, with no runtime validation by the serializer.
+- Pair each route with the types inferred from its shared schemas. Tests
+  parse responses with those schemas to catch mismatches. This avoids the
+  OpenAPI peer dependencies of a Zod type provider for three routes.
 - The socket's events and their payloads are typed by the event maps in
   `shared`, which Socket.IO's server and client take as type parameters;
   `shared` does not depend on Socket.IO.
@@ -92,7 +87,7 @@ Why: production must not execute TypeScript. Rejected:
   - the frontend parses every response: a 2xx by the route's schema, any
     other by the error schema. A body that does not match is an error, shown
     as a general one. Every request goes through the one request function
-    in `frontend/src/lib`, which does this and takes the schema by its
+    in `frontend/src/shared/api`, which does this and takes the schema by its
     `parse`: `zod` is a dependency of `shared`, not of `frontend`;
   - the frontend parses every socket message; one that does not match is
     dropped and logged, and the connection stays;
@@ -120,9 +115,9 @@ Why: production must not execute TypeScript. Rejected:
 
 ## The contract
 
-Its fields and types are the schemas in [`shared/src`](../shared/src); this
-section holds what they don't show. Why it is built this way:
-[stages/02-contract.md](stages/02-contract.md).
+The [shared schemas](../shared/src) define both HTTP and socket payloads.
+One contract covers both transports. The frontend and simulated backend
+ship together, so contract changes are coordinated across both packages.
 
 ### Addresses
 
@@ -166,15 +161,10 @@ does not exist, 400 `INVALID_REQUEST` for a request Fastify rejects, and 500
 
 ### Values
 
-- An asset is identified by its ticker: unique in the market and matched
-  exactly, so `aapl` is not `AAPL`. It is the asset's id in addresses and
-  messages.
-- A ticker is opaque: nothing reads its parts. It is unique across every
-  class of asset, so a class added later encodes its class in the ticker, as
-  Polygon's `X:BTCUSD` and Coinbase's `BTC-USD` do, and the share `LINK`
-  never collides with the coin Chainlink. Why the tradable thing is named
-  `asset`:
-  [stages/05-market-api.md](stages/05-market-api.md#the-tradable-thing-is-named-asset).
+- `asset` names the tradable item across asset classes. Its ticker
+  (`symbol`) is the sole identifier in URLs and messages. Match it exactly
+  and treat it as opaque. If another class is added, its tickers must
+  remain unique across the market. Clients never parse a class prefix.
 - A price is a number in the asset's currency, an ISO 4217 code carried by the
   asset. The server rounds every price to the currency's minor unit, cents for
   USD; the frontend formats prices by the currency, in `en-US`, and does not
@@ -182,16 +172,15 @@ does not exist, 400 `INVALID_REQUEST` for a request Fastify rejects, and 500
   A known limit: an asset priced below its currency's minor unit, such as a
   coin under a cent, needs a precision of its own, a change to the contract
   when such an asset comes.
-- Times are Unix milliseconds, UTC, by the server's clock. The client never
-  compares them with its own clock, which may differ: where a tick goes on the
-  chart depends on the server's times alone.
+- Numeric prices suit charting and formatting because the app handles
+  no payments or balances. Only the server clock (Unix milliseconds, UTC)
+  determines price order and candle boundaries.
 
 ### Candles
 
-- The history of a period is a list of candles, oldest first, each
-  `interval` milliseconds long. They are contiguous: each starts where the
-  previous one ends, and there are no gaps, because the simulated market
-  trades around the clock.
+- History uses OHLC candles so the same data supports candlesticks and a
+  line drawn from closes. Candles run oldest first, each `interval`
+  milliseconds long, without gaps because the market trades continuously.
 - A candle's `time` is the start of its interval. It holds the ticks of that
   interval: open is the first tick's price, close the last one's, high and low
   the highest and the lowest.
@@ -201,21 +190,27 @@ does not exist, 400 `INVALID_REQUEST` for a request Fastify rejects, and 500
   price.
 - The first candle opens the period: the change over the period is counted
   from its open.
-- How long each period is, its interval and where its candles start are the
-  backend's choice. Each period has one interval, the same in every answer,
-  while periods differ in it. The history states its interval, and the
-  frontend keeps no table of intervals of its own. The backend's current
-  choice is in
-  [stages/04-price-simulation.md](stages/04-price-simulation.md#periods).
+- The backend fixes one interval per period. The client always reads
+  `interval` from the response. The simulator aligns candles to the Unix
+  epoch and each interval divides the next, so longer candles contain
+  whole shorter ones. The simulator keeps `window / interval` candles,
+  including the open one, and drops the oldest when a new candle opens.
+
+| Period | Window | Candle interval |
+|---|---|---|
+| 1D | 1 day | 5 minutes |
+| 1W | 7 days | 1 hour |
+| 1M | 30 days | 4 hours |
+| 3M | 90 days | 12 hours |
+| 1Y | 365 days | 1 day |
 
 ### The current price
 
 - An asset's current price is the price of its latest tick.
-- Every source of a price carries its time: an asset its `price` and `asOf`, a
-  history the close of its last candle and `asOf`, a tick its `price` and
-  `time`. For each asset the client keeps the price with the latest time and
-  ignores one that is not later, so a tick or an answer that arrives twice or
-  late changes nothing.
+- Compare the asset price and last candle close by their respective
+  `asOf` values and ticks by `time`. Accept only a strictly newer price
+  per ticker. HTTP may be fresher after a disconnect or arrive late
+  after a newer tick. Neither transport nor arrival order decides.
 - An asset's previous price is the latest price the client knows from before
   the current one that differs from it: the HTTP price, the latest tick, or
   the different price before that tick, which the store keeps with it, with
@@ -234,20 +229,20 @@ does not exist, 400 `INVALID_REQUEST` for a request Fastify rejects, and 500
   order. Every asset ticks at least 5 times in any second, so that any
   subscription, even to a single asset, is a dense stream to check the
   frontend's performance under, and no candle is empty.
-- After the server stalls, it fills the missed time with one tick per candle
-  of the shortest interval and sends them like any other, so no candle is
-  empty after a stall either.
-- The live candle follows the ticks later than the history's `asOf`. A tick
+- After a stall the server emits one tick per skipped shortest candle
+  and one at the current time. This keeps connected clients in sync with
+  history without replaying a burst at the full live rate.
+- The planned chart must process every tick newer than the history's
+  `asOf`. Using only the last price per frame could lose a high or low. A tick
   before `last.time + interval` updates the last candle: close becomes its
   price, and high and low widen to it. A later tick opens the candle at
   `last.time + n × interval` that contains it, with open, high, low and close
   at its price.
-- The backend builds its current candle by the same rule, so the chart agrees
-  with a history fetched later. Both sides run one function from `shared`,
-  `applyTick`: given the last candle, the interval and a tick, it returns the
-  candle the tick belongs to, which replaces the last one when it starts at
-  the same time and is appended otherwise. Ignoring a tick that is not later
-  than `asOf` is the caller's part.
+- One ticker subscription serves prices and all chart periods. Use the
+  same pure `applyTick` function from `shared` for server history and
+  live chart updates. It returns one candle to replace or append, avoiding
+  a copy of the entire series per tick. The caller skips ticks at or
+  before `asOf` so a repeated tick cannot roll back the close.
 
 ### Subscriptions
 
@@ -259,8 +254,8 @@ does not exist, 400 `INVALID_REQUEST` for a request Fastify rejects, and 500
   current price and the live candle both ignore it, as described above.
 - Subscribing to an asset twice, or unsubscribing from one that is not
   subscribed, changes nothing.
-- Ticks missed while the connection was down are not sent again. After a
-  reconnect the client fetches again the history it was following.
+- The server never replays missed ticks. After a reconnect, refetch any
+  active chart history to recover highs and lows the latest price cannot show.
 
 ## The `@/` alias
 
@@ -285,55 +280,70 @@ does not exist, 400 `INVALID_REQUEST` for a request Fastify rejects, and 500
 - Prettier sorts Tailwind classes through `prettier-plugin-tailwindcss`, which
   reads the theme from `frontend/src/index.css`, the `cn` and `cva` calls
   included; `pnpm check` fails on an unsorted class list.
-- shadcn's files in `frontend/src/components/ui` keep the structure its CLI
+- shadcn's files in `frontend/src/shared/ui` keep the structure its CLI
   gives them. A lint rule they break is turned off for that folder alone, with
   the reason in `eslint.config.js`; today that is only
   `react-refresh/only-export-components`, because a component file exports its
   variants next to it. Prettier formats them like any other file.
 
-## Frontend: feature folders
+## Frontend: simplified Feature-Sliced Design
 
-Code in `frontend/src/` is grouped by feature:
+A slice is one page, feature or entity. Its layer depends on its purpose,
+regardless of code size or number of callers.
 
-- `features/<name>/` — everything one feature needs, laid out as "File
-  Structure" in `AGENTS.md` describes. Its `index.ts` is its public API.
-- `components/`, `hooks/`, `lib/` — code used by more than one feature: UI
-  components (shadcn adds its own to `components/ui`), hooks, utilities and
-  clients.
-- `app/` — the routes, the providers and the frame every page is placed in:
-  the layout and the error page. The "not found" page is in `components/`:
-  the router shows it for an unknown address, and the asset page for a ticker
-  the market does not have.
-- `test/` — the tests' setup and the helpers more than one feature's tests
-  use, such as the stub of `fetch`. Imported by tests only; a helper of one
-  feature's tests stays in that feature.
+- `app/` — startup, providers, routes and layout.
+- `pages/` — one slice per screen, named after the screen (`asset-list`).
+  Pages read route parameters and entity data, combine features and handle
+  screen-specific UI such as loading states and retries.
+- `features/` — one slice per user action, named with a verb and an object
+  (`toggle-theme`). A feature may use several entities. A single button
+  can implement a feature.
+- `entities/` — one slice per domain concept, named in the singular
+  (`asset`, `live-price`). It contains the data, operations, domain rules
+  and UI independent of a particular screen.
+- `shared/` — UI components, browser settings, formatting and HTTP utilities
+  independent of the domain. The import `shared` refers to the workspace
+  package with the API contract. `@/shared` refers to frontend code.
 
-Code starts inside its feature and moves to `components/`, `hooks/` or `lib/`
-once a second feature needs it. A rule of the whole app, such as how an answer
-of the API is read or how a price is formatted, lives in `lib/` from the
-start.
+For the [planned watchlist](ROADMAP.md#9--watchlist), `entities/watchlist`
+stores the tickers and implements membership checks, updates and persistence.
+`features/toggle-watchlist` renders the button and handles clicks. Each page
+determines the button's position.
 
-Import rules, checked by ESLint's `no-restricted-imports`:
+### Files and state
 
-- `components/`, `hooks/` and `lib/` never import from `features/`;
-- a feature is imported only through its `index.ts`, from every folder, `app/`
-  included;
-- `app/` may import any folder.
+- Follow [AGENTS.md](../AGENTS.md#file-structure). Use kebab-case for files
+  and directories and PascalCase for React components.
+- Put `*-page.tsx` at the root of the page slice. A standalone page can be
+  a single file. Use `components/` for child components of a page and for
+  all components of features and entities.
+- Entity HTTP reads use `fetch<Resource>` in `api/fetch-<resource>.ts`.
+  Pass the endpoint, schema and abort signal to the shared HTTP client.
+  Reserve `get*` for synchronous reads.
+- Entity query hooks in `hooks/use-*.ts` define query keys and cache policy.
+  TanStack Query caches HTTP responses. The asset slice exports `useAssets`
+  and keeps `fetchAssets` private.
+- Domain stores and their factories go in the entity's `store.ts`. Queries,
+  stores and selectors return data and statuses. Components handle local
+  UI state, text, formatting and styles.
+- Tests stay next to the code they cover. Only tests import from `@/test`,
+  which contains setup and helpers used by multiple suites.
 
-Imports between top-level folders go through `@/`; relative imports stay inside
-one folder, and inside one feature in `features/`. `no-restricted-imports` sees
-import strings, not files, so this is what makes the rules checkable: a
-relative path that climbs out of its folder is an error.
+### Imports
 
-Why feature folders:
-
-- Strict Feature-Sliced Design was rejected: for two screens its layers are
-  ceremony, and deciding whether something is a feature, an entity or a widget
-  is ambiguous. It would also move shadcn away from its default folders.
-- Folders per route were rejected: the watchlist and the live prices are used on
-  both screens.
-- Folders per file type (`components/`, `hooks/`, `services/` for everything)
-  were rejected: they spread one feature's code over the whole project.
+- Dependencies follow `app → pages → features → entities → shared`.
+  Imports may skip layers. Slices on the same layer do not import each other.
+  A page or layout combines features. A component can pass one entity's
+  data to another entity's hook, as in `useCurrentPrice(asset)`.
+- The only page another page may import is `NotFoundPage`. Unknown routes
+  and tickers retain the original URL. Navigation tests may import several
+  pages.
+- Within a slice, use direct relative imports. Other slices import through
+  `@/<layer>/<slice>`. The slice's `index.ts` re-exports only its public API.
+  The same rule applies to `@/shared/theme`. Import shared utilities and
+  shadcn components directly.
+- [ESLint](../eslint.config.js) checks static import paths. The same rules
+  apply to type imports, re-exports and dynamic imports.
 
 ## Frontend: addresses
 
@@ -357,26 +367,19 @@ Why feature folders:
   preview already do, dotted paths such as `/assets/BRK.B` included.
 - A page that throws while rendering is replaced by the error page inside the
   layout, so the header stays.
-- The page scrolls, not a list inside it: the asset list is virtualised on the
-  window. Its virtualiser writes the window's scroll when it attaches, so the
-  layout renders `ScrollRestoration` after the page: layout effects run in
-  order, and the restoration must come last. Why the window:
-  [stages/07-asset-list.md](stages/07-asset-list.md#tanstackreact-virtual-on-the-window).
-- The header is sticky, and the window's scroll padding is its height, h-14
-  and its border. `layout.tsx` and `index.css` keep the two in step: with a
-  padding short of the header, a row focused by Shift+Tab stops under it.
-  Why: [stages/07-asset-list.md](stages/07-asset-list.md#the-header-stays-at-the-top).
-- The asset list's answer, `GET /api/assets`, is one query that the list and
-  the asset page share, and it stays in TanStack Query's cache for the page's
-  lifetime. The scroll restoration runs once, as Back arrives, so the list
-  must render at once from the cache, however long the user spent on pages
-  that do not read the query, such as "Page not found".
-- The asset page takes its asset from that answer: from the list it shows at
-  once, and a ticker the answer does not hold is "not found". This holds
-  while the answer is the whole market. A paginated list would need the
-  asset's own route, `GET /api/assets/:symbol`, for an asset not in the
-  cache. Why:
-  [stages/08.1-asset-page.md](stages/08.1-asset-page.md#the-asset-comes-from-the-lists-answer).
+- Virtualise the list on the window so React Router can restore its
+  scroll position. Render `ScrollRestoration` after the page because the
+  virtualiser also writes the scroll position when it attaches.
+- Keep the sticky header in the page flow. Match the window scroll padding
+  in `index.css` to the header height in `layout.tsx` (including its border)
+  so keyboard focus stays visible.
+- Both pages share one `GET /api/assets` query. Keep it cached for the
+  browser page's lifetime. Back restores scroll only once, so even after
+  a long absence the list must render at full height immediately.
+- The full list lets the detail page render from cache and treat a missing
+  ticker as unknown. This avoids a second query and 404 handling for the
+  same data. If the server paginates or filters the list, resolve missing
+  tickers through `GET /api/assets/:symbol` before showing "Page not found".
 
 ## Frontend: the theme
 
@@ -388,10 +391,10 @@ Why feature folders:
 - Text meets WCAG AA on every surface it is shown on, in both themes, and every
   colour lies inside sRGB, so the contrast does not depend on how a browser maps
   a wider colour to the screen.
-- The direction of a price change is told by colour alone, `up` or `down`,
-  with no arrow or sign: under the stream it changes several times a second.
-  Why:
-  [stages/07-asset-list.md](stages/07-asset-list.md#the-direction-is-told-by-colour-alone).
+- List prices use colour alone for direction (`up` or `down`). An arrow
+  would flicker several times a second. Users who cannot distinguish the
+  colours lose this cue. The larger detail price stays in the text colour
+  to avoid distracting flashes.
 - Numbers that change live use tabular figures (`tabular-nums`), so their width
   does not jump as they change. The font is Inter, served by the app itself.
 - One corner radius, `--radius`: Tailwind's own radius sizes are cleared and
@@ -403,10 +406,10 @@ Why feature folders:
   `theme`, as `light` or `dark`, and any other value counts as nothing saved.
 - Two places read that key and set `<html>`, and they must agree: an inline
   script in `frontend/index.html`, which applies the theme before the first
-  paint, and the `theme` feature, which takes over once the app runs. The
+  paint, and the shared theme module, which takes over once the app runs. The
   app's module script is deferred and, in development, the CSS arrives with it,
   so without the inline script a dark page would first paint light.
-- The feature reads the saved pick once, as the page loads, and keeps it in
+- The theme store reads the saved pick once, as the page loads, and keeps it in
   memory: the toggle works for the page's lifetime when storage is blocked, and
   another tab sees a new pick on its next load.
 - Code that needs a colour as a value, such as the chart, reads the variable
@@ -414,14 +417,13 @@ Why feature folders:
 
 ## Frontend: live prices
 
-Why it is built this way, and what was rejected:
-[stages/06-live-prices.md](stages/06-live-prices.md).
-
-- A browser tab has one Socket.IO connection. The `live-prices` feature
+- A browser tab has one Socket.IO connection. The `live-price` entity
   creates the app's one instance at module level, on a socket that does not
   connect by itself, and the entry, `main.tsx`, connects it once, outside
   React. Importing never connects, so tests that render the app open no
-  connection.
+  connection. Each client creates its own vanilla Zustand store. Only the
+  socket module creates the application instance, so tests can build
+  independent clients without sharing prices or subscriptions.
 - The connect stays in the entry. Because the entry imports the instance,
   an edit of the instance in development reaches the entry, and Vite reloads
   the page, which closes the old connection. With the connect in a
@@ -429,24 +431,28 @@ Why it is built this way, and what was rejected:
   instance without a reload, and the old connection would stay open next to
   the new one. Moving the connect needs, in the same change, a
   hot-replacement handler that closes the old connection.
-- Screens never touch the socket. A screen holds a ticker while it is shown;
-  in the asset list, "shown" means rendered: the price cell of each row the
-  virtualiser renders, the window and its overscan, holds its ticker, and no
-  other part of the list reads a price; on the asset page, the price holds
-  its ticker while it is mounted. The client compares the tickers held
-  with those the connection is subscribed to and sends only the difference,
-  at most one `subscribe` and one `unsubscribe` per task. It sends nothing
-  while disconnected, empties Socket.IO's send buffer on a drop, so nothing
-  queued is replayed, and on connect subscribes to everything held in one
-  message.
+- Screens never touch the socket. Only mounted price components hold
+  tickers. In the list this limits subscriptions and tick-driven renders
+  to price cells in the window and overscan. Fixed 56 px rows avoid
+  measuring each row. Eight extra rows on either side usually receive a
+  fresh tick before scrolling into view. A fast fling can outrun them.
+- Track each holder separately so repeated cleanup cannot release another
+  consumer's ticker. A microtask reconciles held and subscribed tickers
+  after React effects, even in hidden tabs. Send only the difference,
+  at most one `subscribe` and one `unsubscribe` per task.
+- Send nothing while disconnected. Socket.IO can queue messages before it
+  reports a drop. Clear its send buffer on disconnect to prevent stale
+  subscriptions from replaying. On connect, send all currently held
+  tickers in one subscription.
 - The client checks its socket through an interface whose methods each have
   one signature. Against overloads TypeScript checks Socket.IO's generic
   `on` with its event name erased, so overloads would let an event that the
   contract no longer has compile.
-- Ticks reach the store at most once per animation frame, the latest one
-  per ticker. An update keeps the objects of the tickers it does not change:
-  the components select their own ticker's object, and so re-render only
-  when it changes.
+- Batch display updates once per animation frame. Keeping only the latest
+  pending tick per ticker bounds memory while painting is suspended.
+  Preserve unchanged ticker objects so Zustand selectors re-render only
+  affected prices. Keep the previous distinct price in the store so a
+  virtualised cell still knows the direction when it remounts.
 - A screen reads an asset's price only through `useCurrentPrice`, which
   picks the price with the latest time from the asset's HTTP answer and the
   store, and the previous price, as "The current price" says. A component
@@ -463,11 +469,16 @@ Why it is built this way, and what was rejected:
 - It answers synchronously: the contract has the backend build its current
   candle by the shared rule, so the candles are in the backend's memory
   whatever feeds them.
-- The market lives in memory. At every start each asset gets a year of
-  history from one price path, and its live ticks extend that path; every
-  period's candles are folded from it, so the periods agree with each other.
-  Nothing survives a restart, and one backend process is one market. Why:
-  [stages/04-price-simulation.md](stages/04-price-simulation.md).
+- Generate a year of history per asset at startup. Fold a single price
+  path into every period and extend it with live ticks so switching
+  periods preserves the same highs and lows over matching intervals.
+  Keep rolling candles and the latest tick in memory. Discard each
+  generated path before building the next to bound memory use. Restarting
+  regenerates the market. Separate processes simulate different markets.
+- Schedule assets independently so rows move at different times. Small
+  price jitter makes changes visible after rounding without inflating
+  long-term volatility. Send every tick separately, even when the price
+  repeats, to exercise the frontend under the full stream.
 - The market's clock and its random numbers are passed in, so tests move it
   by hand. A tick listener must not throw: the exception leaves the market's
   `advance`.
@@ -475,11 +486,11 @@ Why it is built this way, and what was rejected:
   simulated market: it creates it on the real clock and random numbers,
   starts its timer and stops it when the app closes. Tests build the app on
   a market they advance by hand, or on a source of their own.
-- Socket.IO is attached to the HTTP server Fastify creates, and built and
-  closed with the app. Subscriptions are its rooms, one per known asset;
-  the server has one tick listener on the market, which sends each tick to
-  its asset's room. Because the market advances synchronously, no tick can
-  come between joining a room and the latest tick sent on subscribe.
+- Socket.IO shares Fastify's HTTP server and lifecycle. One market
+  listener broadcasts each tick to its asset's room, so the server
+  encodes it once for all subscribers. Only known tickers get rooms.
+  Synchronous market updates and room joins prevent a tick from arriving
+  between joining a room and receiving the latest tick on subscribe.
 - On close, Socket.IO's connections are closed before Fastify closes its
   HTTP server, which otherwise waits for every open WebSocket. The engine
   under Socket.IO is closed, not Socket.IO's server, whose own close also

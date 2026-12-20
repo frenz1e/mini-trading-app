@@ -68,14 +68,34 @@ function restrictImports(root, patterns, climbingMessage) {
 }
 
 /** @type {ImportPattern} */
-const deepFeatureImport = {
-  regex: '^@/features/[^/]+/',
-  message: 'Import a feature only through its index.ts: "@/features/<name>".',
+const deepSliceImport = {
+  regex: '^@/(?:(?:pages|features|entities)/[^/]+|shared/theme)/',
+  message: 'Use the public index.ts of a slice, e.g. "@/entities/asset".',
 };
 
-const leavingTopLevelFolder =
-  'Import from another top-level folder through "@/", not by a relative path.';
+const leavingModule =
+  'Keep relative imports inside the module. Use "@/" to import another module.';
 const leavingSrc = 'A relative import must not leave src/.';
+
+/**
+ * @param {string} root
+ * @param {string} forbidden
+ * @param {string[]} [ignores]
+ */
+function frontendImports(root, forbidden, ignores = []) {
+  return restrictImports(
+    `frontend/src/${root}`,
+    [
+      deepSliceImport,
+      {
+        regex: `^@/(?:${forbidden})(?:/|$)`,
+        message:
+          'Use relative imports within a slice and depend only on lower layers.',
+      },
+    ],
+    leavingModule,
+  ).map((block) => ({ ...block, ignores }));
+}
 
 export default defineConfig(
   globalIgnores(['**/dist/', '.claude/worktrees/']),
@@ -95,30 +115,22 @@ export default defineConfig(
     // exports buttonVariants. Fast Refresh cannot update such a file in place:
     // when it changes, Vite passes the update on to the files that import it,
     // and those refresh instead.
-    files: ['frontend/src/components/ui/**/*.{ts,tsx}'],
+    files: ['frontend/src/shared/ui/**/*.{ts,tsx}'],
     rules: { 'react-refresh/only-export-components': 'off' },
   },
 
-  // frontend/src: every top-level folder, app/ included. The blocks after
-  // this one replace it for the folders they cover.
-  restrictImports('frontend/src/*', [deepFeatureImport], leavingTopLevelFolder),
-  restrictImports(
-    'frontend/src/{components,hooks,lib}',
-    [
-      {
-        regex: '^@/features(?:/|$)',
-        message: 'components/, hooks/ and lib/ never import from features/.',
-      },
-    ],
-    leavingTopLevelFolder,
-  ),
-  // A feature folder is a boundary of its own: a relative path must not
-  // reach into another feature.
-  restrictImports(
-    'frontend/src/features/*',
-    [deepFeatureImport],
-    'Import from outside the feature through "@/".',
-  ),
+  restrictImports('frontend/src/{app,test}', [deepSliceImport], leavingModule),
+  // Navigation tests render several pages. In the app, the only page
+  // another page can show is the same fallback the router uses.
+  frontendImports('pages', 'app|pages'),
+  frontendImports('pages/*', 'app'),
+  frontendImports('pages/*', 'app|pages(?!/not-found-page$)', [
+    '**/*.test.{ts,tsx}',
+    '**/test-helpers.{ts,tsx}',
+  ]),
+  frontendImports('features/*', 'app|pages|features'),
+  frontendImports('entities/*', 'app|pages|features|entities'),
+  frontendImports('shared', 'app|pages|features|entities'),
   {
     // Files directly in frontend/src, such as main.tsx.
     files: ['frontend/src/*.{ts,tsx}'],
@@ -127,7 +139,7 @@ export default defineConfig(
         'error',
         {
           patterns: [
-            deepFeatureImport,
+            deepSliceImport,
             {
               regex: String.raw`^\./[^/]+/`,
               message: 'Import from a top-level folder through "@/".',

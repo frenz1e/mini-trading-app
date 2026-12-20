@@ -20,7 +20,7 @@
  *   colour to the screen.
  *
  * The dark theme is the `dark` class on <html>. The inline script in
- * index.html and the theme feature set it together with `color-scheme`, so
+ * index.html and the useTheme hook set it together with `color-scheme`, so
  * the browser's own scrollbars and controls follow the theme too.
  */
 @custom-variant dark (&:is(.dark *));

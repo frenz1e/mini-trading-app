@@ -2,7 +2,7 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 
 import { App } from '@/app/app';
-import { livePrices } from '@/features/live-prices';
+import { livePrices } from '@/entities/live-price';
 
 // The theme, with the Inter font it imports.
 import './index.css';

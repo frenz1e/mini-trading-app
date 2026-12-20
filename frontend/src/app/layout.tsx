@@ -1,7 +1,7 @@
 import { Link, Outlet, ScrollRestoration } from 'react-router';
 
-import { ConnectionIndicator } from '@/features/live-prices';
-import { ThemeToggle } from '@/features/theme';
+import { ConnectionIndicator } from '@/entities/live-price';
+import { ThemeToggle } from '@/features/toggle-theme';
 
 // The header's content and the page share one centred column, so they line
 // up. The side padding narrows on a phone.

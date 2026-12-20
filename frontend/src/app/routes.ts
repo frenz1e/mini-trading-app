@@ -1,10 +1,10 @@
 import type { RouteObject } from 'react-router';
 
-import { NotFoundPage } from '@/components/not-found-page';
-import { AssetDetailPage } from '@/features/asset-detail';
-import { AssetListPage } from '@/features/asset-list';
+import { AssetDetailPage } from '@/pages/asset-detail';
+import { AssetListPage } from '@/pages/asset-list';
+import { ErrorPage } from '@/pages/error-page';
+import { NotFoundPage } from '@/pages/not-found-page';
 
-import { ErrorPage } from './error-page';
 import { Layout } from './layout';
 
 // The app's addresses, declared once: the app runs them in a browser router,

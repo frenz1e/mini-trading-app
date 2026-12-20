@@ -115,7 +115,7 @@ stage's scope and decisions.
 
 ### One connection per tab, a module-level instance
 
-The logic is a factory that takes the socket. The feature creates the
+The logic is a factory that takes the socket. The entity creates the
 app's one instance at module level, on a socket created with
 `autoConnect: false`, and the app's entry connects it. The backend works the
 same way: `createSimulatedMarket` is tested on its own, and `server.ts`
