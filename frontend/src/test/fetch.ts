@@ -13,3 +13,12 @@ export function stubFetch(respond: () => Promise<Response>) {
   vi.stubGlobal('fetch', fetchMock);
   return fetchMock;
 }
+
+// A request that stays pending until the test answers it with `respond`.
+export function pendingRequest() {
+  let respond: (response: Response) => void = () => undefined;
+  const request = new Promise<Response>((resolve) => {
+    respond = resolve;
+  });
+  return { request: () => request, respond };
+}

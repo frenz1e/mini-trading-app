@@ -301,7 +301,9 @@ Code in `frontend/src/` is grouped by feature:
   components (shadcn adds its own to `components/ui`), hooks, utilities and
   clients.
 - `app/` — the routes, the providers and the frame every page is placed in:
-  the layout, the "not found" page and the error page.
+  the layout and the error page. The "not found" page is in `components/`:
+  the router shows it for an unknown address, and the asset page for a ticker
+  the market does not have.
 - `test/` — the tests' setup and the helpers more than one feature's tests
   use, such as the stub of `fetch`. Imported by tests only; a helper of one
   feature's tests stays in that feature.
@@ -338,7 +340,7 @@ Why feature folders:
 | Address | Page |
 |---|---|
 | `/` | The asset list |
-| `/assets/:symbol` | The asset detail; the ticker as the address has it, matched exactly |
+| `/assets/:symbol` | The asset detail; the ticker as the address has it, matched exactly. A ticker the market does not have shows "Page not found" at the same address |
 | any other | "Page not found" |
 
 - React Router runs in data mode. The routes are declared once, as a list of
@@ -364,9 +366,17 @@ Why feature folders:
   and its border. `layout.tsx` and `index.css` keep the two in step: with a
   padding short of the header, a row focused by Shift+Tab stops under it.
   Why: [stages/07-asset-list.md](stages/07-asset-list.md#the-header-stays-at-the-top).
-- The asset list's answer stays in TanStack Query's cache for the page's
-  lifetime. The scroll restoration runs once, as Back arrives, so the list must
-  render at once from the cache, however long the user spent on a detail.
+- The asset list's answer, `GET /api/assets`, is one query that the list and
+  the asset page share, and it stays in TanStack Query's cache for the page's
+  lifetime. The scroll restoration runs once, as Back arrives, so the list
+  must render at once from the cache, however long the user spent on pages
+  that do not read the query, such as "Page not found".
+- The asset page takes its asset from that answer: from the list it shows at
+  once, and a ticker the answer does not hold is "not found". This holds
+  while the answer is the whole market. A paginated list would need the
+  asset's own route, `GET /api/assets/:symbol`, for an asset not in the
+  cache. Why:
+  [stages/08.1-asset-page.md](stages/08.1-asset-page.md#the-asset-comes-from-the-lists-answer).
 
 ## Frontend: the theme
 
@@ -422,7 +432,8 @@ Why it is built this way, and what was rejected:
 - Screens never touch the socket. A screen holds a ticker while it is shown;
   in the asset list, "shown" means rendered: the price cell of each row the
   virtualiser renders, the window and its overscan, holds its ticker, and no
-  other part of the list reads a price. The client compares the tickers held
+  other part of the list reads a price; on the asset page, the price holds
+  its ticker while it is mounted. The client compares the tickers held
   with those the connection is subscribed to and sends only the difference,
   at most one `subscribe` and one `unsubscribe` per task. It sends nothing
   while disconnected, empties Socket.IO's send buffer on a drop, so nothing

@@ -5,13 +5,15 @@ import type { ReactNode } from 'react';
 import { createMemoryRouter } from 'react-router';
 import { RouterProvider } from 'react-router/dom';
 
+import { NotFoundPage } from '@/components/not-found-page';
 import { AssetDetailPage } from '@/features/asset-detail';
 
 import { AssetListPage } from './components/asset-list-page';
 
-// The list page at `/` and the detail page at its address, with a query
-// client of their own that does not retry. `children` render next to the
-// router, inside the same client. Returns the router, to go back with.
+// The list page at `/`, the detail page at its address and "Page not found"
+// at any other, with a query client of their own that does not retry.
+// `children` render next to the router, inside the same client. Returns the
+// router, to go back with.
 export function renderAssetListPage(children?: ReactNode) {
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false } },
@@ -19,6 +21,7 @@ export function renderAssetListPage(children?: ReactNode) {
   const router = createMemoryRouter([
     { path: '/', Component: AssetListPage },
     { path: '/assets/:symbol', Component: AssetDetailPage },
+    { path: '*', Component: NotFoundPage },
   ]);
   render(
     <QueryClientProvider client={queryClient}>

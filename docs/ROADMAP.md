@@ -13,6 +13,8 @@ in [ARCHITECTURE.md](ARCHITECTURE.md).
 | 6 | Live prices |
 | 7 | Asset list |
 | 8 | Asset detail |
+| 8.1 | Asset page |
+| 8.2 | Price chart |
 | 9 | Watchlist |
 | 10 | Polish |
 | 11 | Delivery |
@@ -144,22 +146,44 @@ Done when:
 
 ## 8 · Asset detail
 
-Depends on: Live prices.
+The second screen: one asset, with its live price and a chart of its history.
+It is done in two tickets, 8.1 and 8.2.
+
+### 8.1 · Asset page
+
+The page of an asset, with its live price.
+
+Details: [stages/08.1-asset-page.md](stages/08.1-asset-page.md)
+
+Depends on: Asset list. The page reads the asset from the list's answer.
+
+Not in this ticket: the chart and the change over a period (Price chart), the
+star (Watchlist).
+
+Done when:
+
+- The detail page of an asset shows its name and its live price.
+- Loading and error states are shown.
+- The address of an asset that does not exist shows a "not found" page.
+
+### 8.2 · Price chart
+
+The history of the asset's price, on its page.
+
+Depends on: Asset page.
 
 Not in this ticket: the star (Watchlist).
 
 Done when:
 
-- The detail page of an asset shows its live price.
 - A chart shows the history for the selected period: 1D, 1W, 1M, 3M, 1Y.
 - The price change over the selected period is shown.
 - The chart follows the live price and stays smooth under the stream.
-- Loading and error states are shown.
-- The address of an asset that does not exist shows a "not found" page.
+- Loading and error states of the chart are shown.
 
 ## 9 · Watchlist
 
-Depends on: Asset list, Asset detail.
+Depends on: Asset list, Asset page.
 
 Done when:
 
@@ -172,7 +196,7 @@ Done when:
 
 A pass over the finished screens.
 
-Depends on: Watchlist.
+Depends on: Price chart, Watchlist.
 
 Not in this ticket: new features; the look itself (Visual base).
 
@@ -206,17 +230,18 @@ The steps below follow that.
 4. Stage 4 · Price simulation.
 5. Stage 5 · Market API.
 6. Stage 6 · Live prices.
-7. In parallel, one each:
-   - Stage 7 · Asset list.
-   - Stage 8 · Asset detail.
-8. Stage 9 · Watchlist.
-9. Stage 10 · Polish.
-10. Stage 11 · Delivery.
+7. Stage 7 · Asset list.
+8. Stage 8.1 · Asset page.
+9. In parallel, one each:
+   - Stage 8.2 · Price chart.
+   - Stage 9 · Watchlist.
+10. Stage 10 · Polish.
+11. Stage 11 · Delivery.
 
-Steps 4–6 each build on the previous one. Asset list and Asset detail can run
-in parallel: both build on Live prices, and their addresses already exist from
-Visual base. Watchlist adds a star to both screens, and Polish touches every
-screen.
+Steps 4–8 each build on the previous one; the asset page reads the asset
+from the list's answer. Price chart and Watchlist can run in parallel:
+Watchlist adds a star to the list and to the asset page, and needs no chart.
+Polish touches every screen.
 
 This roadmap stays short. A stage done as a `/ticket` gets its detailed
 description in `docs/stages/`, linked from the stage's section.

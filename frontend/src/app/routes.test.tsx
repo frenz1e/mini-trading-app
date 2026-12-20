@@ -27,7 +27,7 @@ const connectionAttempts = await vi.hoisted(async () => {
   return attempts;
 });
 
-// The asset list's request gets one asset.
+// The asset list's request, which an asset's page makes too, gets one asset.
 beforeEach(() => {
   stubFetch(answer({ assets: [fakeAsset('AAPL')] }));
 });
@@ -36,6 +36,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
+// Returns the router, to read the address from.
 function renderAt(path: string) {
   const router = createMemoryRouter(routes, { initialEntries: [path] });
   // A client of the test's own, as the app has one: nothing is cached
@@ -48,6 +49,7 @@ function renderAt(path: string) {
       <RouterProvider router={router} />
     </QueryClientProvider>,
   );
+  return router;
 }
 
 test('/ shows the asset list inside the layout', async () => {
@@ -73,15 +75,33 @@ test('the layout renders the connection indicator in the header, and rendering t
   expect(connectionAttempts).toStrictEqual([]);
 });
 
-test.each(['AAPL', 'BRK.B', 'aapl'])(
-  '/assets/%s shows the detail page headed by the ticker as written',
-  (symbol) => {
+test.each(['AAPL', 'BRK.B'])(
+  "/assets/%s shows the asset's page inside the layout, headed by the ticker as written",
+  async (symbol) => {
+    stubFetch(answer({ assets: [fakeAsset('AAPL'), fakeAsset('BRK.B')] }));
     renderAt(`/assets/${symbol}`);
 
-    within(screen.getByRole('main')).getByRole('heading', {
-      level: 1,
-      name: symbol,
+    const main = within(screen.getByRole('main'));
+    main.getByRole('heading', { level: 1, name: symbol });
+    await main.findByText(`${symbol} Inc.`);
+  },
+);
+
+// The answer holds AAPL only, and tickers match exactly.
+test.each(['NOPE', 'aapl'])(
+  '/assets/%s, a ticker the answer does not hold, shows "Page not found" inside the layout, and the address stays',
+  async (symbol) => {
+    const router = renderAt(`/assets/${symbol}`);
+
+    within(screen.getByRole('banner')).getByRole('link', {
+      name: 'Mini Trading App',
     });
+    const main = within(screen.getByRole('main'));
+    await main.findByRole('heading', { level: 1, name: 'Page not found' });
+    const link = main.getByRole('link', { name: 'Go to the asset list' });
+    expect(link.getAttribute('href')).toBe('/');
+    expect(main.queryByRole('heading', { name: symbol })).toBeNull();
+    expect(router.state.location.pathname).toBe(`/assets/${symbol}`);
   },
 );
 

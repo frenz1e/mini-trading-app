@@ -1,4 +1,5 @@
-import { useAssets } from '../hooks/use-assets';
+import { useAssets } from '@/hooks/use-assets';
+
 import { AssetList } from './asset-list';
 import { AssetListError } from './asset-list-error';
 import { AssetListPlaceholder } from './asset-list-placeholder';

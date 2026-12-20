@@ -2,10 +2,10 @@ import { act, fireEvent, screen, within } from '@testing-library/react';
 import { afterEach, expect, test, vi } from 'vitest';
 
 import { livePrices } from '@/features/live-prices';
-import { answer, stubFetch } from '@/test/fetch';
+import { FailedRefetch } from '@/test/failed-refetch';
+import { answer, pendingRequest, stubFetch } from '@/test/fetch';
 import { fakeAsset } from '@/test/fixtures';
 
-import { useAssets } from '../hooks/use-assets';
 import { renderAssetListPage } from '../test-helpers';
 
 afterEach(() => {
@@ -25,16 +25,7 @@ function loadingStatus() {
   return screen.getByRole('status').textContent;
 }
 
-// A request that stays pending until the test answers it.
-function pendingRequest() {
-  let respond: (response: Response) => void = () => undefined;
-  const request = new Promise<Response>((resolve) => {
-    respond = resolve;
-  });
-  return { request: () => request, respond };
-}
-
-test("the rows show the ticker, the name and the formatted price of each asset, in the answer's order; a row links to its detail, and BRK.B opens the detail headed BRK.B", async () => {
+test("the rows show the ticker, the name and the formatted price of each asset, in the answer's order; a row links to its detail, and BRK.B opens the detail headed BRK.B, with its name", async () => {
   const fetchMock = stubFetch(
     answer({
       assets: [
@@ -65,19 +56,22 @@ test("the rows show the ticker, the name and the formatted price of each asset, 
   expect(link.getAttribute('href')).toBe('/assets/BRK.B');
   fireEvent.click(link);
   await screen.findByRole('heading', { level: 1, name: 'BRK.B' });
+  screen.getByText('Berkshire Hathaway Inc.');
 });
 
-test('Back from a detail, after more than 5 minutes there, shows the rows from the cache, without the placeholders', async () => {
+test('Back from a page that does not read the list, after more than 5 minutes there, shows the rows from the cache, without the placeholders', async () => {
   // TanStack Query collects a query left without observers after its
-  // gcTime, 5 minutes by default, on a timer. The faked clock still moves
-  // with the real one, which Testing Library's waits need.
+  // gcTime, 5 minutes by default, on a timer. An asset's page reads the
+  // list's query too and keeps it observed, so the time is spent on "Page
+  // not found", which does not. The faked clock still moves with the real
+  // one, which Testing Library's waits need.
   vi.useFakeTimers({ shouldAdvanceTime: true });
   stubFetch(answer({ assets: [apple] }));
   const router = renderAssetListPage();
-  const row = await screen.findByRole('listitem');
+  await screen.findByRole('listitem');
 
-  fireEvent.click(within(row).getByRole('link'));
-  await screen.findByRole('heading', { level: 1, name: 'AAPL' });
+  await act(() => router.navigate('/no-such-page'));
+  screen.getByRole('heading', { level: 1, name: 'Page not found' });
   act(() => {
     vi.advanceTimersByTime(6 * 60_000);
   });
@@ -132,14 +126,6 @@ test.each<[string, () => Promise<Response>]>([
     expect(loadingStatus()).toBe('');
   },
 );
-
-// Reads the same query as the page and tells when it has failed: the page
-// re-renders in the same commit, so the test knows the failure has reached
-// it.
-function FailedRefetch() {
-  const { isError } = useAssets();
-  return isError ? <p>The refetch failed</p> : null;
-}
 
 test('a refetch that fails, such as on the window focus, keeps the list, and the live prices keep coming', async () => {
   const fetchMock = stubFetch(answer({ assets: [apple] }));
