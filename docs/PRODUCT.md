@@ -38,6 +38,8 @@ page with a price chart, and a watchlist.
 - Code a team will keep building on: quality and scalability matter.
 - Every asset's price updates at least 5 times a second; the UI stays smooth
   under the full stream.
+- Prices on screen update at most about three times a second; every update
+  from the server is still received and processed.
 - The asset list is built for up to 1,000 assets: it stays smooth, and only
   the rows on screen receive live prices.
 

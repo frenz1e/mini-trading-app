@@ -219,6 +219,11 @@ does not exist, 400 `INVALID_REQUEST` for a request Fastify rejects, and 500
   brings the price the latest tick already gave. The direction of the last
   change compares the current price with the previous one; with no previous
   price there is none.
+- The latest tick is the one the store last published, so the direction is
+  the change the screen shows, not one between ticks coalesced within an
+  update. Rejected: the previous among every tick received. With several
+  ticks per update, the colour would often contradict the change on screen,
+  a rise shown in red.
 
 ### Ticks
 
@@ -233,7 +238,7 @@ does not exist, 400 `INVALID_REQUEST` for a request Fastify rejects, and 500
   and one at the current time. This keeps connected clients in sync with
   history without replaying a burst at the full live rate.
 - The planned chart must process every tick newer than the history's
-  `asOf`. Using only the last price per frame could lose a high or low. A tick
+  `asOf`. Using only the store's latest price could lose a high or low. A tick
   before `last.time + interval` updates the last candle: close becomes its
   price, and high and low widen to it. A later tick opens the candle at
   `last.time + n × interval` that contains it, with open, high, low and close
@@ -243,6 +248,11 @@ does not exist, 400 `INVALID_REQUEST` for a request Fastify rejects, and 500
   live chart updates. It returns one candle to replace or append, avoiding
   a copy of the entire series per tick. The caller skips ticks at or
   before `asOf` so a repeated tick cannot roll back the close.
+- A known limit of the contract: it orders a ticker's ticks by time, and
+  while connected the stream has no gaps. The simulator guarantees both; a
+  real feed does not, as trades share a millisecond or arrive late. Such a
+  feed needs a sequence number per ticker in ticks and snapshots, by which
+  the client matches a snapshot to the stream and sees a gap.
 
 ### Subscriptions
 
@@ -448,11 +458,19 @@ determines the button's position.
   one signature. Against overloads TypeScript checks Socket.IO's generic
   `on` with its event name erased, so overloads would let an event that the
   contract no longer has compile.
-- Batch display updates once per animation frame. Keeping only the latest
-  pending tick per ticker bounds memory while painting is suspended.
-  Preserve unchanged ticker objects so Zustand selectors re-render only
-  affected prices. Keep the previous distinct price in the store so a
-  virtualised cell still knows the direction when it remounts.
+- The store updates at most once every 300 ms, on an animation frame: a
+  tick after a quiet interval shows on the next frame, later ones wait for
+  the interval's end. Prices stay readable, and screens re-render a few
+  times a second instead of every frame. A hidden tab gets no frames and
+  does no work. Keeping only the latest pending tick per ticker bounds
+  memory while painting is suspended. Preserve unchanged ticker objects so
+  Zustand selectors re-render only affected prices. Keep the previous
+  distinct price in the store so a virtualised cell still knows the
+  direction when it remounts.
+- The planned chart takes every tick apart from the store, so the price on
+  its page may lag the last candle by up to the interval. Rejected: drawing
+  the chart at the store's update to keep the two equal; the lag is brief
+  and catches up.
 - A screen reads an asset's price only through `useCurrentPrice`, which
   picks the price with the latest time from the asset's HTTP answer and the
   store, and the previous price, as "The current price" says. A component

@@ -1,5 +1,6 @@
 import { tickSchema } from 'shared';
 
+import { PUBLISH_INTERVAL_MS } from './constants';
 import { createLivePricesStore } from './store';
 import type { LivePrices, LivePricesSocket, PricePoint } from './types';
 
@@ -20,6 +21,8 @@ export function createLivePrices(socket: LivePricesSocket): LivePrices {
   // The latest tick of each ticker that has not reached the store yet.
   const buffer = new Map<string, PricePoint>();
   let frameRequested = false;
+  // The store was updated less than the interval ago.
+  let coolingDown = false;
 
   // Sends the difference between wanted and sent. Nothing goes out while
   // disconnected: Socket.IO would queue it and replay it after the reconnect,
@@ -58,6 +61,17 @@ export function createLivePrices(socket: LivePricesSocket): LivePrices {
     });
   }
 
+  // The buffer goes into the store on the next frame, but no sooner than the
+  // interval after the last update: a tick after a quiet interval shows at
+  // once, the later ones wait for the interval's end.
+  function requestFlush() {
+    if (frameRequested || coolingDown) {
+      return;
+    }
+    frameRequested = true;
+    requestAnimationFrame(flush);
+  }
+
   // The buffer goes into the store as one update. A hidden tab gets no
   // frames and paints nothing; its buffer holds one tick per ticker until
   // the tab returns.
@@ -66,8 +80,9 @@ export function createLivePrices(socket: LivePricesSocket): LivePrices {
     const prices = new Map(store.getState().prices);
     for (const [symbol, point] of buffer) {
       // Each tick is compared with the stored one, not with the ticks
-      // coalesced before it within the frame: a different price makes the
-      // stored point the previous, the same price keeps its previous.
+      // coalesced before it within the interval, so the direction is the
+      // change the screen shows: a different price makes the stored point
+      // the previous, the same price keeps its previous.
       const stored = prices.get(symbol);
       let previous: PricePoint | undefined;
       if (stored !== undefined) {
@@ -83,6 +98,13 @@ export function createLivePrices(socket: LivePricesSocket): LivePrices {
     }
     buffer.clear();
     store.setState({ prices });
+    coolingDown = true;
+    setTimeout(() => {
+      coolingDown = false;
+      if (buffer.size > 0) {
+        requestFlush();
+      }
+    }, PUBLISH_INTERVAL_MS);
   }
 
   socket.on('connect', () => {
@@ -120,10 +142,7 @@ export function createLivePrices(socket: LivePricesSocket): LivePrices {
       return;
     }
     buffer.set(symbol, { price, time });
-    if (!frameRequested) {
-      frameRequested = true;
-      requestAnimationFrame(flush);
-    }
+    requestFlush();
   });
 
   return {

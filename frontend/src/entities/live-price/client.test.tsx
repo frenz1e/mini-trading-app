@@ -3,8 +3,16 @@ import { StrictMode, useEffect } from 'react';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 
 import { createLivePrices } from './client';
+import { PUBLISH_INTERVAL_MS } from './constants';
 import { connectedClient, FakeSocket } from './test-helpers';
 import type { LivePrices, LivePricesState } from './types';
+
+// Moves the clock past the store's interval and to the next frame, by when
+// the client has moved the buffered ticks into the store.
+function publish() {
+  vi.advanceTimersByTime(PUBLISH_INTERVAL_MS);
+  vi.advanceTimersToNextFrame();
+}
 
 // Every update of the client's store from now on.
 function storeUpdates(client: LivePrices) {
@@ -44,8 +52,9 @@ function Screen({
 }
 
 beforeEach(() => {
-  // A frame comes only when the test advances to it.
-  vi.useFakeTimers({ toFake: ['requestAnimationFrame'] });
+  // A frame and the end of the store's interval come only when the test
+  // advances to them.
+  vi.useFakeTimers({ toFake: ['requestAnimationFrame', 'setTimeout'] });
 });
 
 afterEach(() => {
@@ -61,20 +70,20 @@ test('a tick that passes its schema reaches the store; one that fails is dropped
   const prices = () => client.store.getState().prices;
 
   socket.receive({ symbol: 'AAPL', price: 190, time: 1_000 });
-  vi.advanceTimersToNextFrame();
+  publish();
   expect(prices().get('AAPL')).toStrictEqual({ price: 190, time: 1_000 });
 
   // Later than the stored price, but not a tick.
   socket.receive({ symbol: 'AAPL', price: -1, time: 3_000 });
   socket.receive({ symbol: 'AAPL', price: 191 });
   socket.receive('AAPL 191');
-  vi.advanceTimersToNextFrame();
+  publish();
   expect(consoleError).toHaveBeenCalledTimes(3);
   expect(prices().get('AAPL')).toStrictEqual({ price: 190, time: 1_000 });
   expect(client.store.getState().status).toBe('connected');
 
   socket.receive({ symbol: 'AAPL', price: 191, time: 2_000 });
-  vi.advanceTimersToNextFrame();
+  publish();
   expect(prices().get('AAPL')).toStrictEqual({
     price: 191,
     time: 2_000,
@@ -83,12 +92,35 @@ test('a tick that passes its schema reaches the store; one that fails is dropped
   expect(consoleError).toHaveBeenCalledTimes(3);
 });
 
-test('the ticks within one frame make one store update with the latest price of each ticker, and keep the objects of the tickers they do not change', () => {
+test('the store updates on the next frame after a quiet interval, and no sooner than the interval after its last update', () => {
+  const { socket, client } = connectedClient();
+  const latest = () => client.store.getState().prices.get('AAPL');
+
+  socket.receive({ symbol: 'AAPL', price: 190, time: 1_000 });
+  vi.advanceTimersToNextFrame();
+  expect(latest()?.price).toBe(190);
+
+  // Within the interval: the tick waits for its end.
+  socket.receive({ symbol: 'AAPL', price: 191, time: 1_100 });
+  vi.advanceTimersByTime(PUBLISH_INTERVAL_MS - 50);
+  expect(latest()?.price).toBe(190);
+  vi.advanceTimersByTime(50);
+  vi.advanceTimersToNextFrame();
+  expect(latest()?.price).toBe(191);
+
+  // After a quiet interval: the next frame.
+  vi.advanceTimersByTime(1_000);
+  socket.receive({ symbol: 'AAPL', price: 192, time: 1_200 });
+  vi.advanceTimersToNextFrame();
+  expect(latest()?.price).toBe(192);
+});
+
+test('the ticks within one interval make one store update with the latest price of each ticker, and keep the objects of the tickers they do not change', () => {
   const { socket, client } = connectedClient();
   const prices = () => client.store.getState().prices;
   socket.receive({ symbol: 'MSFT', price: 400, time: 1_000 });
   socket.receive({ symbol: 'AAPL', price: 190, time: 1_000 });
-  vi.advanceTimersToNextFrame();
+  publish();
   const microsoft = prices().get('MSFT');
   const updates = storeUpdates(client);
 
@@ -96,7 +128,7 @@ test('the ticks within one frame make one store update with the latest price of 
   socket.receive({ symbol: 'GOOG', price: 150, time: 1_100 });
   socket.receive({ symbol: 'AAPL', price: 192, time: 1_200 });
   expect(updates).toHaveLength(0);
-  vi.advanceTimersToNextFrame();
+  publish();
 
   expect(updates).toHaveLength(1);
   expect(prices()).toStrictEqual(
@@ -111,8 +143,8 @@ test('the ticks within one frame make one store update with the latest price of 
   );
   expect(prices().get('MSFT')).toBe(microsoft);
 
-  // A frame with no ticks updates nothing.
-  vi.advanceTimersToNextFrame();
+  // An interval with no ticks updates nothing.
+  publish();
   expect(updates).toHaveLength(1);
 });
 
@@ -120,13 +152,13 @@ test('a tick no later than the latest known price changes nothing, whether that 
   const { socket, client } = connectedClient();
   const latest = () => client.store.getState().prices.get('AAPL');
   socket.receive({ symbol: 'AAPL', price: 190, time: 2_000 });
-  vi.advanceTimersToNextFrame();
+  publish();
   const updates = storeUpdates(client);
 
   // Stored at 2000.
   socket.receive({ symbol: 'AAPL', price: 189, time: 2_000 });
   socket.receive({ symbol: 'AAPL', price: 188, time: 1_500 });
-  vi.advanceTimersToNextFrame();
+  publish();
   expect(updates).toHaveLength(0);
   expect(latest()).toStrictEqual({ price: 190, time: 2_000 });
 
@@ -134,7 +166,7 @@ test('a tick no later than the latest known price changes nothing, whether that 
   socket.receive({ symbol: 'AAPL', price: 191, time: 3_000 });
   socket.receive({ symbol: 'AAPL', price: 187, time: 3_000 });
   socket.receive({ symbol: 'AAPL', price: 186, time: 2_500 });
-  vi.advanceTimersToNextFrame();
+  publish();
   expect(updates).toHaveLength(1);
   expect(latest()).toStrictEqual({
     price: 191,
@@ -143,7 +175,7 @@ test('a tick no later than the latest known price changes nothing, whether that 
   });
 });
 
-test("the store keeps with each ticker's latest tick the latest earlier point with another price: none for the first tick, kept across ticks of the same price, and taken from the store, not from the ticks coalesced within a frame", () => {
+test("the store keeps with each ticker's latest tick the latest earlier point with another price: none for the first tick, kept across ticks of the same price, and taken from the store, not from the ticks coalesced within an interval", () => {
   const { socket, client } = connectedClient();
   const latest = () => client.store.getState().prices.get('AAPL');
   function tickAt(price: number, time: number) {
@@ -151,16 +183,16 @@ test("the store keeps with each ticker's latest tick the latest earlier point wi
   }
 
   tickAt(190, 1_000);
-  vi.advanceTimersToNextFrame();
+  publish();
   expect(latest()).toStrictEqual({ price: 190, time: 1_000 });
 
   // The same price: still nothing earlier with another price.
   tickAt(190, 1_100);
-  vi.advanceTimersToNextFrame();
+  publish();
   expect(latest()).toStrictEqual({ price: 190, time: 1_100 });
 
   tickAt(191, 1_200);
-  vi.advanceTimersToNextFrame();
+  publish();
   expect(latest()).toStrictEqual({
     price: 191,
     time: 1_200,
@@ -168,29 +200,29 @@ test("the store keeps with each ticker's latest tick the latest earlier point wi
   });
 
   tickAt(191, 1_300);
-  vi.advanceTimersToNextFrame();
+  publish();
   expect(latest()).toStrictEqual({
     price: 191,
     time: 1_300,
     previous: { price: 190, time: 1_100 },
   });
 
-  // Within one frame, 192 then back to the stored price: the same price as
-  // the store's, so the previous stays.
+  // Within one interval, 192 then back to the stored price: the same price
+  // as the store's, so the previous stays.
   tickAt(192, 1_400);
   tickAt(191, 1_500);
-  vi.advanceTimersToNextFrame();
+  publish();
   expect(latest()).toStrictEqual({
     price: 191,
     time: 1_500,
     previous: { price: 190, time: 1_100 },
   });
 
-  // Within one frame, 193 then 194: the previous is the stored point, not
-  // the coalesced 193.
+  // Within one interval, 193 then 194: the previous is the stored point,
+  // the price the screen showed, not the coalesced 193.
   tickAt(193, 1_600);
   tickAt(194, 1_700);
-  vi.advanceTimersToNextFrame();
+  publish();
   expect(latest()).toStrictEqual({
     price: 194,
     time: 1_700,
