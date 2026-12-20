@@ -232,9 +232,9 @@ commit body is enough.
 
 Right after the worktree is ready, the main session writes
 `docs/stages/<NN>-<slug>.md` in the worktree: `<NN>` is the stage's number from the
-roadmap, two digits, `<slug>` its name in Latin letters (`07-stock-list.md`). In the
+roadmap, two digits, `<slug>` its name in Latin letters (`07-asset-list.md`). In the
 stage's section of the roadmap it adds one line,
-`Details: [stages/07-stock-list.md](stages/07-stock-list.md)`, and changes nothing
+`Details: [stages/07-asset-list.md](stages/07-asset-list.md)`, and changes nothing
 else there: if "Done when" or the stage's boundaries turn out to be wrong, that
 goes to the user in the report (§5).
 

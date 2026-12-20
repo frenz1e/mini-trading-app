@@ -1,19 +1,20 @@
 import {
   applyTick,
+  assetListResponseSchema,
   periodSchema,
-  stockListResponseSchema,
   type Tick,
 } from 'shared';
 import { describe, expect, onTestFinished, test, vi } from 'vitest';
 
-import { STOCKS } from './constants';
+import { ASSETS } from './constants';
 import { createSimulatedMarket } from './simulated-market';
 import {
   DAY,
   HOUR,
   MINUTE,
   START,
-  TEST_STOCKS,
+  TEST_ASSETS,
+  assetOf,
   collectTicks,
   createTestMarket,
   everyHistory,
@@ -22,10 +23,9 @@ import {
   isWholeCents,
   runMarket,
   seededRandom,
-  stockOf,
 } from './test-helpers';
 
-// The times of one stock's ticks, oldest first.
+// The times of one asset's ticks, oldest first.
 function timesOf(ticks: Tick[], symbol: string): number[] {
   return ticks
     .filter((tick) => tick.symbol === symbol)
@@ -54,57 +54,57 @@ function stallTimes(asOf: number, to: number): number[] {
   return times;
 }
 
-describe('the stocks', () => {
+describe('the assets', () => {
   const market = createSimulatedMarket({
-    stocks: STOCKS,
+    assets: ASSETS,
     now: () => START,
     random: seededRandom(2),
   });
-  const stocks = market.getStocks();
+  const assets = market.getAssets();
 
-  test('100 stocks with unique tickers, all in USD, in the shape of the shared schema', () => {
-    expect(stocks).toHaveLength(100);
-    expect(new Set(stocks.map((stock) => stock.symbol)).size).toBe(100);
-    expect(stocks.filter((stock) => stock.currency !== 'USD')).toEqual([]);
-    expect(stockListResponseSchema.parse({ stocks })).toStrictEqual({
-      stocks,
+  test('100 assets with unique tickers, all in USD, in the shape of the shared schema', () => {
+    expect(assets).toHaveLength(100);
+    expect(new Set(assets.map((asset) => asset.symbol)).size).toBe(100);
+    expect(assets.filter((asset) => asset.currency !== 'USD')).toEqual([]);
+    expect(assetListResponseSchema.parse({ assets })).toStrictEqual({
+      assets,
     });
   });
 
   test('each starts at its reference price give or take its jitter, in whole cents, as of the start', () => {
-    for (const { symbol, referencePrice } of STOCKS) {
-      const stock = stockOf(market, symbol);
+    for (const { symbol, referencePrice } of ASSETS) {
+      const asset = assetOf(market, symbol);
       const cents = referencePrice * 100;
       const jitter = Math.max(1, Math.round((cents * 1.5) / 10_000));
 
-      expect(stock.asOf).toBe(START);
-      expect(isWholeCents(stock.price)).toBe(true);
+      expect(asset.asOf).toBe(START);
+      expect(isWholeCents(asset.price)).toBe(true);
       expect(
-        Math.abs(Math.round(stock.price * 100) - cents),
+        Math.abs(Math.round(asset.price * 100) - cents),
       ).toBeLessThanOrEqual(jitter);
     }
   });
 
-  test('a ticker matches exactly, and an unknown one has no stock and no history', () => {
-    expect(market.getStock('BRK.B')).toMatchObject({
+  test('a ticker matches exactly, and an unknown one has no asset and no history', () => {
+    expect(market.getAsset('BRK.B')).toMatchObject({
       symbol: 'BRK.B',
       name: 'Berkshire Hathaway (Class B)',
     });
-    expect(market.getStock('brk.b')).toBeUndefined();
+    expect(market.getAsset('brk.b')).toBeUndefined();
     expect(market.getHistory('brk.b', '1D')).toBeUndefined();
-    expect(market.getStock('XYZ')).toBeUndefined();
+    expect(market.getAsset('XYZ')).toBeUndefined();
     expect(market.getHistory('XYZ', '1Y')).toBeUndefined();
   });
 });
 
 describe('the history and the live prices agree', () => {
-  test("in every period the close of the last candle is the stock's price and asOf its asOf", () => {
+  test("in every period the close of the last candle is the asset's price and asOf its asOf", () => {
     const market = createTestMarket();
     const check = () => {
       for (const { symbol, history } of everyHistory(market)) {
-        const stock = stockOf(market, symbol);
-        expect(history.candles.at(-1)?.close).toBe(stock.price);
-        expect(history.asOf).toBe(stock.asOf);
+        const asset = assetOf(market, symbol);
+        expect(history.candles.at(-1)?.close).toBe(asset.price);
+        expect(history.asOf).toBe(asset.asOf);
       }
     };
 
@@ -148,14 +148,14 @@ describe('the history and the live prices agree', () => {
 });
 
 describe('live ticks', () => {
-  test('in any second each stock sends at least 5 ticks, 100–180 ms apart, with strictly increasing times', () => {
+  test('in any second each asset sends at least 5 ticks, 100–180 ms apart, with strictly increasing times', () => {
     const market = createTestMarket();
     const ticks = collectTicks(market);
     const end = START + MINUTE;
 
     runMarket(market, START, end);
 
-    for (const { symbol } of TEST_STOCKS) {
+    for (const { symbol } of TEST_ASSETS) {
       const times = timesOf(ticks, symbol);
 
       // The first live tick follows the latest tick of the history.
@@ -170,18 +170,18 @@ describe('live ticks', () => {
     }
   });
 
-  test("most of a stock's ticks change its price", () => {
+  test("most of an asset's ticks change its price", () => {
     const market = createTestMarket();
-    const atStart = market.getStocks();
+    const atStart = market.getAssets();
     const ticks = collectTicks(market);
 
     runMarket(market, START, START + MINUTE);
 
-    for (const stock of atStart) {
+    for (const asset of atStart) {
       const prices = [
-        stock.price,
+        asset.price,
         ...ticks
-          .filter((tick) => tick.symbol === stock.symbol)
+          .filter((tick) => tick.symbol === asset.symbol)
           .map((tick) => tick.price),
       ];
       const changed = prices.filter(
@@ -212,7 +212,7 @@ describe('live ticks', () => {
   });
 
   test('after a listener throws, the next advance goes on with the schedule, a tick never repeating its time', () => {
-    const market = createTestMarket([TEST_STOCKS[0]]);
+    const market = createTestMarket([TEST_ASSETS[0]]);
     const ticks = collectTicks(market);
     let thrown = false;
     market.addTickListener(() => {
@@ -235,7 +235,7 @@ describe('live ticks', () => {
   });
 
   test('after a listener throws during a stall, the next advance goes on with the fill, so no candle is empty', () => {
-    const market = createTestMarket([TEST_STOCKS[0]]);
+    const market = createTestMarket([TEST_ASSETS[0]]);
     const ticks = collectTicks(market);
     let calls = 0;
     market.addTickListener(() => {
@@ -263,7 +263,7 @@ describe('live ticks', () => {
       vi.useRealTimers();
     });
     const market = createSimulatedMarket({
-      stocks: TEST_STOCKS,
+      assets: TEST_ASSETS,
       now: () => Date.now(),
       random: seededRandom(6),
     });
@@ -272,7 +272,7 @@ describe('live ticks', () => {
     const stop = market.start();
     vi.advanceTimersByTime(1000);
 
-    for (const { symbol } of TEST_STOCKS) {
+    for (const { symbol } of TEST_ASSETS) {
       expect(timesOf(ticks, symbol).length).toBeGreaterThanOrEqual(5);
     }
 
@@ -292,7 +292,7 @@ describe('a stall', () => {
 
     market.advance(to);
 
-    for (const { symbol } of TEST_STOCKS) {
+    for (const { symbol } of TEST_ASSETS) {
       const times = [START, ...timesOf(ticks, symbol)];
 
       expect(gaps(times).filter((gap) => gap < 100 || gap > 180)).toEqual([]);
@@ -303,7 +303,7 @@ describe('a stall', () => {
   test('an hour at once sends one tick at the start of every 5-minute candle in between and one at the new time', () => {
     const market = createTestMarket();
     runMarket(market, START, START + 1000);
-    const before = market.getStocks();
+    const before = market.getAssets();
     const ticks = collectTicks(market);
     const to = START + 1000 + HOUR;
 
@@ -327,13 +327,13 @@ describe('a stall', () => {
 
     market.advance(to);
 
-    for (const { symbol } of TEST_STOCKS) {
+    for (const { symbol } of TEST_ASSETS) {
       expect(timesOf(ticks, symbol)).toStrictEqual([to]);
     }
 
     runMarket(market, to, to + 2000);
 
-    for (const { symbol } of TEST_STOCKS) {
+    for (const { symbol } of TEST_ASSETS) {
       const times = timesOf(ticks, symbol);
 
       expect(times.length).toBeGreaterThan(10);
@@ -348,7 +348,7 @@ describe('a stall', () => {
 
     market.advance(to);
 
-    for (const { symbol } of TEST_STOCKS) {
+    for (const { symbol } of TEST_ASSETS) {
       expect(timesOf(ticks, symbol)).toStrictEqual(stallTimes(START, to));
       for (const period of periodSchema.options) {
         expectValidHistory(historyOf(market, symbol, period), period);
@@ -357,7 +357,7 @@ describe('a stall', () => {
   });
 
   test('a stall longer than a year sends a tick per 5-minute candle of the 1Y history at most, and keeps every history valid', () => {
-    const market = createTestMarket([TEST_STOCKS[0]]);
+    const market = createTestMarket([TEST_ASSETS[0]]);
     const ticks = collectTicks(market);
     const to = START + 400 * DAY;
 
@@ -386,7 +386,7 @@ describe('a stall', () => {
 
     runMarket(market, to, to + 2000);
 
-    for (const { symbol } of TEST_STOCKS) {
+    for (const { symbol } of TEST_ASSETS) {
       for (const period of periodSchema.options) {
         expectValidHistory(historyOf(market, symbol, period), period);
       }

@@ -2,15 +2,15 @@
 import {
   periodSchema,
   priceHistoryResponseSchema,
+  type Asset,
   type Period,
   type PriceHistoryResponse,
-  type Stock,
   type Tick,
 } from 'shared';
 import { expect } from 'vitest';
 
 import { createSimulatedMarket } from './simulated-market';
-import type { MarketDataSource, SimulatedMarket, StockListing } from './types';
+import type { AssetListing, MarketDataSource, SimulatedMarket } from './types';
 
 export const MINUTE = 60_000;
 export const HOUR = 60 * MINUTE;
@@ -30,9 +30,9 @@ export const PERIOD_TABLE: Record<Period, { interval: number; count: number }> =
     '1Y': { interval: DAY, count: 365 },
   };
 
-// A few stocks across the range of prices and volatilities: a cheap, calm
+// A few assets across the range of prices and volatilities: a cheap, calm
 // one, whose jitter is a single cent, a middling one and a dear, volatile one.
-export const TEST_STOCKS: StockListing[] = [
+export const TEST_ASSETS: AssetListing[] = [
   {
     symbol: 'CALM',
     name: 'Calm',
@@ -71,10 +71,10 @@ export function seededRandom(seed: number): () => number {
 
 // A market that starts at START, with a seeded random.
 export function createTestMarket(
-  stocks: StockListing[] = TEST_STOCKS,
+  assets: AssetListing[] = TEST_ASSETS,
 ): SimulatedMarket {
   return createSimulatedMarket({
-    stocks,
+    assets,
     now: () => START,
     random: seededRandom(1),
   });
@@ -103,12 +103,12 @@ export function collectTicks(market: MarketDataSource): Tick[] {
   return ticks;
 }
 
-export function stockOf(market: MarketDataSource, symbol: string): Stock {
-  const stock = market.getStock(symbol);
-  if (stock === undefined) {
-    throw new Error(`No stock ${symbol}`);
+export function assetOf(market: MarketDataSource, symbol: string): Asset {
+  const asset = market.getAsset(symbol);
+  if (asset === undefined) {
+    throw new Error(`No asset ${symbol}`);
   }
-  return stock;
+  return asset;
 }
 
 export function historyOf(
@@ -123,9 +123,9 @@ export function historyOf(
   return history;
 }
 
-// The history of every period of every stock in TEST_STOCKS, as of now.
+// The history of every period of every asset in TEST_ASSETS, as of now.
 export function everyHistory(market: MarketDataSource) {
-  return TEST_STOCKS.flatMap(({ symbol }) =>
+  return TEST_ASSETS.flatMap(({ symbol }) =>
     periodSchema.options.map((period) => ({
       symbol,
       period,

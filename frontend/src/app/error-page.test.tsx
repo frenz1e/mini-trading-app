@@ -5,10 +5,10 @@ import { afterEach, expect, test, vi } from 'vitest';
 
 import { routes } from './routes';
 
-// The stock list page throws while rendering, inside the real routes.
-vi.mock('@/features/stock-list', () => ({
-  StockListPage: () => {
-    throw new Error('The stock list failed to render');
+// The asset list page throws while rendering, inside the real routes.
+vi.mock('@/features/asset-list', () => ({
+  AssetListPage: () => {
+    throw new Error('The asset list failed to render');
   },
 }));
 
@@ -27,6 +27,6 @@ test('a page that throws shows "Something went wrong" inside the layout', () => 
   });
   const main = within(screen.getByRole('main'));
   main.getByRole('heading', { level: 1, name: 'Something went wrong' });
-  const link = main.getByRole('link', { name: 'Go to the stock list' });
+  const link = main.getByRole('link', { name: 'Go to the asset list' });
   expect(link.getAttribute('href')).toBe('/');
 });

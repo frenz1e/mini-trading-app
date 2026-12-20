@@ -10,7 +10,7 @@ function renderAt(path: string) {
   render(<RouterProvider router={router} />);
 }
 
-test('/ shows the stock list page inside the layout', () => {
+test('/ shows the asset list page inside the layout', () => {
   renderAt('/');
 
   const header = screen.getByRole('banner');
@@ -18,14 +18,14 @@ test('/ shows the stock list page inside the layout', () => {
   within(header).getByRole('button', { name: /^Switch to \w+ theme$/ });
   within(screen.getByRole('main')).getByRole('heading', {
     level: 1,
-    name: 'Stocks',
+    name: 'Assets',
   });
 });
 
 test.each(['AAPL', 'BRK.B', 'aapl'])(
-  '/stocks/%s shows the detail page headed by the ticker as written',
+  '/assets/%s shows the detail page headed by the ticker as written',
   (symbol) => {
-    renderAt(`/stocks/${symbol}`);
+    renderAt(`/assets/${symbol}`);
 
     within(screen.getByRole('main')).getByRole('heading', {
       level: 1,
@@ -34,17 +34,17 @@ test.each(['AAPL', 'BRK.B', 'aapl'])(
   },
 );
 
-test('an unknown address shows "Page not found" with a link to the stock list', () => {
+test('an unknown address shows "Page not found" with a link to the asset list', () => {
   renderAt('/no-such-page');
 
   const main = within(screen.getByRole('main'));
   main.getByRole('heading', { level: 1, name: 'Page not found' });
-  const link = main.getByRole('link', { name: 'Go to the stock list' });
+  const link = main.getByRole('link', { name: 'Go to the asset list' });
   expect(link.getAttribute('href')).toBe('/');
 });
 
-test("the app's name in the header leads from the detail page to the stock list", async () => {
-  renderAt('/stocks/AAPL');
+test("the app's name in the header leads from the detail page to the asset list", async () => {
+  renderAt('/assets/AAPL');
 
   fireEvent.click(
     within(screen.getByRole('banner')).getByRole('link', {
@@ -52,5 +52,5 @@ test("the app's name in the header leads from the detail page to the stock list"
     }),
   );
 
-  await screen.findByRole('heading', { level: 1, name: 'Stocks' });
+  await screen.findByRole('heading', { level: 1, name: 'Assets' });
 });

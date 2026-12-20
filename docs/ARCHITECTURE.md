@@ -53,16 +53,31 @@ Why: production must not execute TypeScript. Rejected:
 ## HTTP and the socket between the frontend and the backend
 
 - HTTP routes live under `/api`, and so does the socket: Socket.IO at
-  `/api/socket.io`. The frontend calls them by relative addresses. In
+  `/api/socket/`, its `path` set to `/api/socket` on the server and the
+  client alike. The frontend calls them by relative addresses. In
   development the Vite dev server proxies `/api` to the backend, so there is
   no CORS; in production the frontend and the API must share one origin, for
   example behind a reverse proxy. Why the socket is under `/api` too: one
   proxy rule covers everything the frontend sends to the backend.
-- A route's response schema is its shared Zod schema converted with
-  `z.toJSONSchema` to draft-07, the draft Fastify's serializer takes; Zod's
-  default, draft 2020-12, names definitions and tuples differently. Fastify
-  serializes the reply by the schema and drops unknown fields, but does not
-  validate it: handlers are held to the shared types at compile time.
+- WebSocket is the socket's only transport, on the server and the client:
+  the server refuses long-polling. With `BACKEND_HOST=localhost` Fastify
+  listens on every address `localhost` resolves to, and its servers for the
+  other addresses pass only WebSocket upgrades on to the one Socket.IO is
+  attached to, so a long poll there would reach Fastify's routes instead.
+  Why: [stages/05-market-api.md](stages/05-market-api.md#websocket-only).
+- A route's schemas — its parameters, its query and its answer — are shared
+  Zod schemas converted with `z.toJSONSchema` to draft-07, the draft
+  Fastify's Ajv and serializer take; Zod's default, draft 2020-12, names
+  definitions and tuples differently. Fastify validates the parameters and
+  the query before the handler runs, and with Ajv's defaults it removes an
+  unknown query parameter instead of rejecting it. It serializes the reply
+  by its schema and drops unknown fields, but does not validate it:
+  handlers are held to the shared types at compile time.
+- A route's types are the inferred types of the same shared schemas, paired
+  with them by hand; the tests parse every answer with its shared schema,
+  which catches a wrong pair. Rejected: a Zod type provider, which needs
+  OpenAPI packages as peers for three routes. Why:
+  [stages/05-market-api.md](stages/05-market-api.md#fastify-checks-requests-and-serializes-answers-by-the-shared-schemas).
 - The socket's events and their payloads are typed by the event maps in
   `shared`, which Socket.IO's server and client take as type parameters;
   `shared` does not depend on Socket.IO.
@@ -74,7 +89,10 @@ Why: production must not execute TypeScript. Rejected:
   - the frontend parses every socket message; one that does not match is
     dropped and logged, and the connection stays;
   - the backend checks the parameters and the query of every request and
-    every message a client sends over the socket.
+    every message a client sends over the socket. A socket message that
+    does not match is ignored as a whole and logged with the number of its
+    issues and the first one, never all of them: one message may hold
+    hundreds of thousands.
 - The schemas express only what JSON Schema can: no refinements,
   transforms, preprocessing or overwrites. `z.toJSONSchema` throws on a
   transform but drops the others without a warning, so Fastify would not
@@ -86,7 +104,7 @@ Why: production must not execute TypeScript. Rejected:
 - Objects drop unknown fields instead of rejecting them, which is Zod's
   default: no strict objects.
 - A collection answers with an object that holds the list, such as
-  `{ stocks }`; one resource answers with the resource itself.
+  `{ assets }`; one resource answers with the resource itself.
 - Ports come from the environment, one variable per port: `BACKEND_PORT` and
   `BACKEND_HOST` for the backend, `FRONTEND_PORT` for the frontend, whose `/api`
   proxy follows `BACKEND_PORT`. Why: a second copy of the app, such as a
@@ -102,19 +120,37 @@ section holds what they don't show. Why it is built this way:
 
 | Address | Answer | Errors |
 |---|---|---|
-| `GET /api/stocks` | Every stock of the market, with its current price | |
-| `GET /api/stocks/:symbol` | One stock, with its current price | 404 `STOCK_NOT_FOUND` |
-| `GET /api/stocks/:symbol/history?period=` | The candles of the period | 404 `STOCK_NOT_FOUND`, 400 `INVALID_REQUEST` |
-| Socket `/api/socket.io` | `subscribe` and `unsubscribe` from the client, `tick` from the server | |
+| `GET /api/assets` | Every asset of the market, with its current price | |
+| `GET /api/assets/:symbol` | One asset, with its current price | 404 `ASSET_NOT_FOUND`, 400 `INVALID_REQUEST` |
+| `GET /api/assets/:symbol/history?period=` | The candles of the period | 404 `ASSET_NOT_FOUND`, 400 `INVALID_REQUEST` |
+| Socket `/api/socket/` | `subscribe` and `unsubscribe` from the client, `tick` from the server | |
 
 Any address under `/api` may also answer 404 `NOT_FOUND` for a route that
-does not exist and 500 `INTERNAL_ERROR` for a failure of the server.
+does not exist, 400 `INVALID_REQUEST` for a request Fastify rejects, and 500
+`INTERNAL_ERROR` for a failure of the server. An empty ticker,
+`/api/assets/`, fails the parameters' schema and answers 400.
 
 ### Errors
 
 - Every answer under `/api` that is not 2xx has the error body, Fastify's own
-  errors included. Each code has one status: `STOCK_NOT_FOUND` and
+  errors included. Each code has one status: `ASSET_NOT_FOUND` and
   `NOT_FOUND` 404, `INVALID_REQUEST` 400, `INTERNAL_ERROR` 500.
+- The backend serves nothing but `/api`, so one error handler and one "not
+  found" handler cover the whole server. The error handler also takes the
+  errors Fastify meets while it routes, such as a malformed address or a
+  parameter over its length limit, which Fastify would otherwise answer
+  with a body of its own. Every 4xx of Fastify's other than "not found"
+  becomes 400 `INVALID_REQUEST`, since a code has one status. A 500 carries
+  a general message; the error itself goes to the server's log.
+- Fastify's own 503 for a request that arrives while the server closes is
+  turned off: it bypasses the error handler. The route answers instead,
+  from the market, which stays in memory until the process ends.
+- Two kinds of answer are not the error body: answers under `/api/socket/`,
+  which are Socket.IO's protocol and read only by its client, and a request
+  that Node's HTTP parser rejects before Fastify routes it — malformed HTTP,
+  headers too large, a request that takes too long — which Fastify answers
+  from its client error handler. The frontend shows a body that fails the
+  error schema as a general error.
 - The code says what happened; the message is for developers and logs. The
   frontend picks the text it shows by the code.
 - The socket reports no errors: a message from a client that does not match
@@ -122,12 +158,21 @@ does not exist and 500 `INTERNAL_ERROR` for a failure of the server.
 
 ### Values
 
-- A stock is identified by its ticker: unique in the market and matched
-  exactly, so `aapl` is not `AAPL`. It is the stock's id in addresses and
+- An asset is identified by its ticker: unique in the market and matched
+  exactly, so `aapl` is not `AAPL`. It is the asset's id in addresses and
   messages.
-- A price is a number in the stock's currency, an ISO 4217 code carried by the
-  stock. The server rounds every price to the currency's minor unit, cents for
+- A ticker is opaque: nothing reads its parts. It is unique across every
+  class of asset, so a class added later encodes its class in the ticker, as
+  Polygon's `X:BTCUSD` and Coinbase's `BTC-USD` do, and the share `LINK`
+  never collides with the coin Chainlink. Why the tradable thing is named
+  `asset`:
+  [stages/05-market-api.md](stages/05-market-api.md#the-tradable-thing-is-named-asset).
+- A price is a number in the asset's currency, an ISO 4217 code carried by the
+  asset. The server rounds every price to the currency's minor unit, cents for
   USD; the frontend formats prices by the currency and does not round them.
+  A known limit: an asset priced below its currency's minor unit, such as a
+  coin under a cent, needs a precision of its own, a change to the contract
+  when such an asset comes.
 - Times are Unix milliseconds, UTC, by the server's clock. The client never
   compares them with its own clock, which may differ: where a tick goes on the
   chart depends on the server's times alone.
@@ -156,21 +201,21 @@ does not exist and 500 `INTERNAL_ERROR` for a failure of the server.
 
 ### The current price
 
-- A stock's current price is the price of its latest tick.
-- Every source of a price carries its time: a stock its `price` and `asOf`, a
+- An asset's current price is the price of its latest tick.
+- Every source of a price carries its time: an asset its `price` and `asOf`, a
   history the close of its last candle and `asOf`, a tick its `price` and
-  `time`. For each stock the client keeps the price with the latest time and
+  `time`. For each asset the client keeps the price with the latest time and
   ignores one that is not later, so a tick or an answer that arrives twice or
   late changes nothing.
 
 ### Ticks
 
-- A tick is one update of a stock's price: the price and its time. Its price
+- A tick is one update of an asset's price: the price and its time. Its price
   may equal the previous tick's, so a client tells a change by comparing
   prices, not by a tick arriving.
-- The ticks of one stock have strictly increasing times and arrive in that
-  order. Every stock ticks at least 5 times in any second, so that any
-  subscription, even to a single stock, is a dense stream to check the
+- The ticks of one asset have strictly increasing times and arrive in that
+  order. Every asset ticks at least 5 times in any second, so that any
+  subscription, even to a single asset, is a dense stream to check the
   frontend's performance under, and no candle is empty.
 - After the server stalls, it fills the missed time with one tick per candle
   of the shortest interval and sends them like any other, so no candle is
@@ -189,13 +234,13 @@ does not exist and 500 `INTERNAL_ERROR` for a failure of the server.
 
 ### Subscriptions
 
-- A client receives the ticks of the stocks it is subscribed to and no
+- A client receives the ticks of the assets it is subscribed to and no
   others. Subscriptions belong to the connection: the server forgets them
   when it drops, and the client subscribes again after every connect.
-- On subscribe, the server sends at once the latest tick of every stock the
+- On subscribe, the server sends at once the latest tick of every asset the
   subscription adds, then each new tick. A repeated tick is harmless: the
   current price and the live candle both ignore it, as described above.
-- Subscribing to a stock twice, or unsubscribing from one that is not
+- Subscribing to an asset twice, or unsubscribing from one that is not
   subscribed, changes nothing.
 - Ticks missed while the connection was down are not sent again. After a
   reconnect the client fetches again the history it was following.
@@ -270,8 +315,8 @@ Why feature folders:
 
 | Address | Page |
 |---|---|
-| `/` | The stock list |
-| `/stocks/:symbol` | The stock detail; the ticker as the address has it, matched exactly |
+| `/` | The asset list |
+| `/assets/:symbol` | The asset detail; the ticker as the address has it, matched exactly |
 | any other | "Page not found" |
 
 - React Router runs in data mode. The routes are declared once, as a list of
@@ -280,12 +325,12 @@ Why feature folders:
   Framework mode was rejected — a Vite plugin and file routes for three
   addresses, with no server rendering to need them; declarative mode has no
   scroll restoration.
-- The detail's address mirrors the API's, `/api/stocks/:symbol`.
+- The detail's address mirrors the API's, `/api/assets/:symbol`.
 - No address of the frontend starts with `/api`: the dev proxy, and in
   production the shared origin, send those to the backend.
 - The addresses are the client's: a server that serves the built frontend
   answers every address outside `/api` with `index.html`. Vite's dev server and
-  preview already do, dotted paths such as `/stocks/BRK.B` included.
+  preview already do, dotted paths such as `/assets/BRK.B` included.
 - A page that throws while rendering is replaced by the error page inside the
   layout, so the header stays.
 
@@ -331,14 +376,27 @@ Why feature folders:
 - It answers synchronously: the contract has the backend build its current
   candle by the shared rule, so the candles are in the backend's memory
   whatever feeds them.
-- The market lives in memory. At every start each stock gets a year of
+- The market lives in memory. At every start each asset gets a year of
   history from one price path, and its live ticks extend that path; every
   period's candles are folded from it, so the periods agree with each other.
   Nothing survives a restart, and one backend process is one market. Why:
   [stages/04-price-simulation.md](stages/04-price-simulation.md).
 - The market's clock and its random numbers are passed in, so tests move it
-  by hand; its timer is started and stopped by whoever builds the server. A
-  tick listener must not throw: the exception leaves the market's `advance`.
+  by hand. A tick listener must not throw: the exception leaves the market's
+  `advance`.
+- The app is built on the market data source, and the server entry owns the
+  simulated market: it creates it on the real clock and random numbers,
+  starts its timer and stops it when the app closes. Tests build the app on
+  a market they advance by hand, or on a source of their own.
+- Socket.IO is attached to the HTTP server Fastify creates, and built and
+  closed with the app. Subscriptions are its rooms, one per known asset;
+  the server has one tick listener on the market, which sends each tick to
+  its asset's room. Because the market advances synchronously, no tick can
+  come between joining a room and the latest tick sent on subscribe.
+- On close, Socket.IO's connections are closed before Fastify closes its
+  HTTP server, which otherwise waits for every open WebSocket. The engine
+  under Socket.IO is closed, not Socket.IO's server, whose own close also
+  closes the HTTP server, which is Fastify's to close.
 - No use-case classes, repositories, DTO mappers or DI container: there is no
   database and no external service, so they would add layers without a payoff.
 

@@ -1,4 +1,4 @@
-import { periodSchema, type Stock } from 'shared';
+import { periodSchema, type Asset } from 'shared';
 
 import {
   PERIODS,
@@ -10,14 +10,14 @@ import {
 import { addTick, firstCandleTime, generateHistory } from './history';
 import { logPriceStep, minorUnitsPerUnit, tickPrice } from './price-model';
 import type {
+  AssetHistory,
+  AssetListing,
   SimulatedMarket,
-  StockHistory,
-  StockListing,
   TickListener,
 } from './types';
 
 interface MarketOptions {
-  stocks: readonly StockListing[];
+  assets: readonly AssetListing[];
   // The current time in whole Unix milliseconds, as `Date.now` gives it. Read
   // once, at the start, and then by the timer.
   now: () => number;
@@ -26,10 +26,10 @@ interface MarketOptions {
   random: () => number;
 }
 
-// A stock as the market keeps it.
-interface StockState {
-  listing: StockListing;
-  // Minor units per unit of the stock's currency.
+// An asset as the market keeps it.
+interface AssetState {
+  listing: AssetListing;
+  // Minor units per unit of the asset's currency.
   minorUnits: number;
   // The log of the latent price: unrounded, without the jitter.
   latentLogPrice: number;
@@ -38,20 +38,20 @@ interface StockState {
   time: number;
   // When the next tick is due.
   nextTickTime: number;
-  history: StockHistory;
+  history: AssetHistory;
 }
 
-// Creates the market as it stands at `now()`: each stock at its reference
+// Creates the market as it stands at `now()`: each asset at its reference
 // price, give or take the jitter, with a year of history behind it. The
-// history is generated one stock at a time.
+// history is generated one asset at a time.
 export function createSimulatedMarket({
-  stocks,
+  assets,
   now,
   random,
 }: MarketOptions): SimulatedMarket {
   const start = now();
-  const states = new Map<string, StockState>();
-  for (const listing of stocks) {
+  const states = new Map<string, AssetState>();
+  for (const listing of assets) {
     const minorUnits = minorUnitsPerUnit(listing.currency);
     const { history, price } = generateHistory(
       listing,
@@ -71,10 +71,10 @@ export function createSimulatedMarket({
   }
   const listeners = new Set<TickListener>();
 
-  // Moves the stock's latent price on to `time`, makes the tick, adds it to
+  // Moves the asset's latent price on to `time`, makes the tick, adds it to
   // every period and then sends it: the market's state is up to date before
   // any listener runs.
-  function produceTick(state: StockState, time: number): void {
+  function produceTick(state: AssetState, time: number): void {
     const { listing } = state;
     state.latentLogPrice += logPriceStep(
       listing.volatility,
@@ -104,7 +104,7 @@ export function createSimulatedMarket({
   // `to`: an older tick would open a candle that drops out at once, so a stall
   // of any length costs at most a year of 5-minute ticks, and every period's
   // history is still refilled whole.
-  function fillStall(state: StockState, to: number): void {
+  function fillStall(state: AssetState, to: number): void {
     const { interval } = PERIODS['1D'];
     const first = Math.max(
       state.time - (state.time % interval) + interval,
@@ -142,10 +142,10 @@ export function createSimulatedMarket({
   }
 
   return {
-    getStocks: () => Array.from(states.values(), toStock),
-    getStock: (symbol) => {
+    getAssets: () => Array.from(states.values(), toAsset),
+    getAsset: (symbol) => {
       const state = states.get(symbol);
-      return state === undefined ? undefined : toStock(state);
+      return state === undefined ? undefined : toAsset(state);
     },
     getHistory: (symbol, period) => {
       const state = states.get(symbol);
@@ -176,7 +176,7 @@ export function createSimulatedMarket({
   };
 }
 
-function toStock({ listing, price, time }: StockState): Stock {
+function toAsset({ listing, price, time }: AssetState): Asset {
   return {
     symbol: listing.symbol,
     name: listing.name,
@@ -186,7 +186,7 @@ function toStock({ listing, price, time }: StockState): Stock {
   };
 }
 
-// The gap to a stock's next tick: a whole number of milliseconds, uniform
+// The gap to an asset's next tick: a whole number of milliseconds, uniform
 // from TICK_GAP_MIN_MS to TICK_GAP_MAX_MS.
 function tickGap(random: () => number): number {
   return (

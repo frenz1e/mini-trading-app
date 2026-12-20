@@ -1,6 +1,8 @@
 import * as z from 'zod';
 
 import { buildApp } from '@/app';
+import { ASSETS } from '@/market/constants';
+import { createSimulatedMarket } from '@/market/simulated-market';
 
 const envSchema = z.object({
   BACKEND_PORT: z.coerce.number().int().min(1).max(65_535).default(3000),
@@ -13,7 +15,19 @@ if (!env.success) {
   process.exit(1);
 }
 
-const app = buildApp({ logger: true });
+// Generating a year of history for every asset takes up to about a second,
+// so the server answers that long after the start.
+const market = createSimulatedMarket({
+  assets: ASSETS,
+  now: () => Date.now(),
+  random: () => Math.random(),
+});
+const stopMarket = market.start();
+
+const app = buildApp(market, { logger: true });
+app.addHook('onClose', () => {
+  stopMarket();
+});
 
 function shutDown(signal: NodeJS.Signals) {
   app.log.info(`${signal} received, closing the server`);

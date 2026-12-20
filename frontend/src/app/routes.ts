@@ -1,7 +1,7 @@
 import type { RouteObject } from 'react-router';
 
-import { StockDetailPage } from '@/features/stock-detail';
-import { StockListPage } from '@/features/stock-list';
+import { AssetDetailPage } from '@/features/asset-detail';
+import { AssetListPage } from '@/features/asset-list';
 
 import { ErrorPage } from './error-page';
 import { Layout } from './layout';
@@ -18,8 +18,8 @@ export const routes: RouteObject[] = [
         // Under the layout, so the header stays when a page throws.
         ErrorBoundary: ErrorPage,
         children: [
-          { index: true, Component: StockListPage },
-          { path: 'stocks/:symbol', Component: StockDetailPage },
+          { index: true, Component: AssetListPage },
+          { path: 'assets/:symbol', Component: AssetDetailPage },
           { path: '*', Component: NotFoundPage },
         ],
       },

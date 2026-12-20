@@ -1,26 +1,26 @@
 # Stage 3 · Visual base
 
 The look of the app and the frame every screen is placed in: the theme, light
-and dark with a toggle, the layout, and the addresses of the stock list and the
-stock detail as empty pages. The screens fill them in later.
+and dark with a toggle, the layout, and the addresses of the asset list and the
+asset detail as empty pages. The screens fill them in later.
 
 ## Scope
 
 ### Addresses
 
-- `/` is the stock list: an empty page headed "Stocks".
-- `/stocks/:symbol` is the stock detail: an empty page headed by the ticker
-  from the address, exactly as written. Tickers match exactly, so `/stocks/aapl`
-  shows `aapl`, and `/stocks/BRK.B` shows `BRK.B`. Stage 8 checks whether the
-  stock exists.
-- Any other address shows "Page not found" with a link to the stock list.
+- `/` is the asset list: an empty page headed "Assets".
+- `/assets/:symbol` is the asset detail: an empty page headed by the ticker
+  from the address, exactly as written. Tickers match exactly, so `/assets/aapl`
+  shows `aapl`, and `/assets/BRK.B` shows `BRK.B`. Stage 8 checks whether the
+  asset exists.
+- Any other address shows "Page not found" with a link to the asset list.
 - If a page throws while rendering, the app shows "Something went wrong" with a
-  link to the stock list, inside the layout. React Router's developer screen
+  link to the asset list, inside the layout. React Router's developer screen
   does not appear.
 
 ### Layout
 
-- Every page has a header with the app's name and mark, which links to the stock
+- Every page has a header with the app's name and mark, which links to the asset
   list, and the theme toggle on the right.
 - The page sits below the header in a centred column with a maximum width. Its
   side padding narrows on a phone. Stage 10 fits the finished screens to phones,
@@ -143,14 +143,14 @@ theme with the toggle. Rejected:
   - framework mode: a Vite plugin and file-based routes for three addresses, and
     server rendering is not needed;
   - declarative mode: it has no scroll restoration.
-- The detail's address mirrors the API's: `/stocks/:symbol`.
+- The detail's address mirrors the API's: `/assets/:symbol`.
 - The frontend's addresses never start with `/api`, because the dev proxy sends
   those to the backend. A server that serves the built frontend must answer every
   other address with `index.html`. Vite's dev server and preview already do this.
 
 ### Where the code lives
 
-- The pages live in the `stock-list` and `stock-detail` feature folders and are
+- The pages live in the `asset-list` and `asset-detail` feature folders and are
   exported through each folder's `index.ts`. Stages 7 and 8 fill them in without
   touching the router or each other.
 - `app/` holds the layout, the not-found page, the error page and the routes.
@@ -168,13 +168,13 @@ figure widths differ from system to system.
 
 Tests:
 
-1. `/` shows the stock list page inside the layout, under a header with the
+1. `/` shows the asset list page inside the layout, under a header with the
    app's name and the toggle.
-2. `/stocks/AAPL` shows the detail page headed `AAPL`, and `/stocks/BRK.B` shows
+2. `/assets/AAPL` shows the detail page headed `AAPL`, and `/assets/BRK.B` shows
    `BRK.B`.
 3. An unknown address, such as `/no-such-page`, shows "Page not found" with a
-   link to the stock list.
-4. On the detail page, the app's name in the header leads to the stock list.
+   link to the asset list.
+4. On the detail page, the app's name in the header leads to the asset list.
 5. A page that throws shows "Something went wrong" inside the layout.
 6. The theme:
    - with nothing saved, a dark device setting gives the dark theme and a light
@@ -190,8 +190,8 @@ Tests:
 
 In the browser:
 
-1. `/`, `/stocks/AAPL` and `/no-such-page` each show the layout and their page.
-   Reloading `/stocks/AAPL` opens the same page.
+1. `/`, `/assets/AAPL` and `/no-such-page` each show the layout and their page.
+   Reloading `/assets/AAPL` opens the same page.
 2. The theme follows an emulated light or dark device setting. The toggle
    switches the theme, and the choice survives a reload. A dark theme loads dark,
    with no flash of light.

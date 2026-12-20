@@ -8,7 +8,7 @@ export function NotFoundPage() {
         to="/"
         className="font-medium text-primary underline underline-offset-4"
       >
-        Go to the stock list
+        Go to the asset list
       </Link>
     </div>
   );

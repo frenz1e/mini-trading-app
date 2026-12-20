@@ -11,10 +11,12 @@
   "dependencies": {
     "fastify": "^5.12.10",
     "shared": "workspace:*",
+    "socket.io": "^4.8.4",
     "zod": "catalog:"
   },
   "devDependencies": {
     "@types/node": "^24.19.5",
+    "socket.io-client": "^4.8.4",
     "tsdown": "0.23.11",
     "tsx": "^4.23.16"
   }

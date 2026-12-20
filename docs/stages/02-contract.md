@@ -7,13 +7,13 @@ Nothing serves or uses it yet.
 ## Scope
 
 - Schemas in `shared` for:
-  - a stock: its ticker `symbol`, `name`, `currency`, current `price` and the
+  - an asset: its ticker `symbol`, `name`, `currency`, current `price` and the
     time of that price, `asOf`;
-  - the stock list, `GET /api/stocks`: `{ stocks }`;
-  - one stock, `GET /api/stocks/:symbol`: the stock itself;
+  - the asset list, `GET /api/assets`: `{ assets }`;
+  - one asset, `GET /api/assets/:symbol`: the asset itself;
   - the period, `1D`, `1W`, `1M`, `3M`, `1Y` in this order, and the history
     query `{ period }`;
-  - the price history, `GET /api/stocks/:symbol/history?period=`:
+  - the price history, `GET /api/assets/:symbol/history?period=`:
     `{ interval, asOf, candles }`, at least one candle, a candle being
     `{ time, open, high, low, close }`;
   - a tick, `{ symbol, price, time }`, which the server sends as the socket
@@ -22,7 +22,7 @@ Nothing serves or uses it yet.
     `subscribe` and `unsubscribe`;
   - the socket's event maps, as types that Socket.IO's server and client take;
   - the error body, `{ error: { code, message } }`, and its codes:
-    `STOCK_NOT_FOUND`, `NOT_FOUND`, `INVALID_REQUEST`, `INTERNAL_ERROR`.
+    `ASSET_NOT_FOUND`, `NOT_FOUND`, `INVALID_REQUEST`, `INTERNAL_ERROR`.
 - Values:
   - ticker and name: non-empty strings;
   - currency: three uppercase letters, the form of an ISO 4217 code that
@@ -57,18 +57,18 @@ Nothing serves or uses it yet.
 - Using the contract:
   - the socket client, reconnecting, WebSockets through the `/api` proxy:
     Stage 6 · Live prices;
-  - the list: Stage 7 · Stock list;
-  - the candle chart and how it follows the ticks: Stage 8 · Stock detail.
+  - the list: Stage 7 · Asset list;
+  - the candle chart and how it follows the ticks: Stage 8 · Asset detail.
 - Pagination, search, a version in the address, ticks in batches: not needed
   now, and the structure may change freely while the backend is simulated.
 
 ## Decisions
 
-### One stock has its own address
+### One asset has its own address
 
-The detail page asks for its stock by ticker. It does not depend on the list
-being complete, and "not found" is a 404 with `STOCK_NOT_FOUND`. Rejected:
-taking the stock from the list — the detail page would break once the list is
+The detail page asks for its asset by ticker. It does not depend on the list
+being complete, and "not found" is a 404 with `ASSET_NOT_FOUND`. Rejected:
+taking the asset from the list — the detail page would break once the list is
 split into pages or searched.
 
 ### History in candles
@@ -84,7 +84,7 @@ backend builds its own current candle by the same rule, so both sides share one
 function.
 
 Rejected: streaming live candles for the period on screen. One subscription
-per stock serves both the list and the chart; candles per period would add a
+per asset serves both the list and the chart; candles per period would add a
 second kind of subscription, while a candle is built from ticks in a few lines.
 
 ### `asOf`, and old ticks are ignored
@@ -94,9 +94,9 @@ a tick that is not later than that. Without this, a tick the history already
 includes, such as the latest tick that the server sends again on subscribe,
 would set the close of the last candle back to an older price.
 
-### A stock's price carries its time
+### An asset's price carries its time
 
-The current price comes over HTTP, in the list, in one stock and in the
+The current price comes over HTTP, in the list, in one asset and in the
 history, and over the socket, in ticks. Each carries its time, so the client
 keeps the latest price by one rule, whatever its source.
 
@@ -108,17 +108,17 @@ tell that 107 is newer than the tick. Rejected:
 - "the last to arrive wins": an answer built before a tick but delivered after
   it shows the older price until the next tick.
 
-### A stock has a currency
+### An asset has a currency
 
-Each stock carries its currency, and the frontend formats its prices by it:
-stocks in other currencies are new data, not a rework. So the price schema
+Each asset carries its currency, and the frontend formats its prices by it:
+assets in other currencies are new data, not a rework. So the price schema
 does not fix two decimals: the minor unit depends on the currency, and the
 server rounds to it.
 
 ### Errors carry a code
 
 Every error of `/api` has one body with a code. The frontend tells "no such
-stock" from "no such route", both 404, and picks the text it shows by the
+asset" from "no such route", both 404, and picks the text it shows by the
 code; the message is for developers. The codes are a closed list: a body with
 an unknown code fails the schema and is shown as a general error, as an
 unknown code would be anyway.
@@ -148,7 +148,7 @@ the stages that serve them.
   numbers.
 - Candles aligned to the Unix epoch as a rule: the client needs only
   contiguous candles and their interval; where they start is Stage 4's choice.
-- Sending every tick to every client: the tech stack chose per-stock
+- Sending every tick to every client: the tech stack chose per-asset
   subscriptions.
 - Rules for changing the contract without breaking clients, and a version in
   the address: while the backend is simulated and ships with the frontend, the
@@ -163,7 +163,7 @@ the stages that serve them.
 
 Tests in `shared`:
 
-1. Stocks: a valid stock list and a valid stock pass; a missing name, a price
+1. Assets: a valid asset list and a valid asset pass; a missing name, a price
    of 0 or below, the currency `usd`, an empty ticker and a missing or
    fractional `asOf` fail.
 2. History: a valid history passes; no candles, a fractional time and an

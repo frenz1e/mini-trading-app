@@ -1,6 +1,6 @@
 import { useParams } from 'react-router';
 
-export function StockDetailPage() {
+export function AssetDetailPage() {
   // Tickers match exactly, so the ticker is shown as the address has it.
   const { symbol } = useParams<'symbol'>();
 

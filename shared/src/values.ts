@@ -3,10 +3,10 @@ import * as z from 'zod';
 // The values the schemas of the contract share. Their rules:
 // docs/ARCHITECTURE.md, "Values".
 
-// A ticker, the id of a stock.
-export const stockSymbolSchema = z.string().min(1);
+// A ticker, the id of an asset.
+export const symbolSchema = z.string().min(1);
 
-// A price in the currency of its stock.
+// A price in the currency of its asset.
 export const priceSchema = z.number().positive();
 
 // A time in Unix milliseconds.

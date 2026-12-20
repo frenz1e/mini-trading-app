@@ -1,6 +1,6 @@
 import { JITTER_BASIS_POINTS, YEAR } from './constants';
 
-// The change of a stock's log price over `dt` milliseconds. The log price
+// The change of an asset's log price over `dt` milliseconds. The log price
 // walks at random with no drift, and a step of any length has the spread the
 // annual volatility gives over that length, so the coarse steps of the
 // generated history, the live ticks and the catch-up after a stall all lie on

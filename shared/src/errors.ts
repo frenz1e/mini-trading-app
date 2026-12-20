@@ -3,7 +3,7 @@ import * as z from 'zod';
 // The codes of the error body. Their statuses: docs/ARCHITECTURE.md,
 // "Errors".
 const apiErrorCodeSchema = z.enum([
-  'STOCK_NOT_FOUND',
+  'ASSET_NOT_FOUND',
   'NOT_FOUND',
   'INVALID_REQUEST',
   'INTERNAL_ERROR',

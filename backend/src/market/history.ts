@@ -8,7 +8,7 @@ import {
 
 import { HISTORY_POINTS_PER_CANDLE, PERIODS } from './constants';
 import { logPriceStep, tickPrice } from './price-model';
-import type { StockHistory, StockListing } from './types';
+import type { AssetHistory, AssetListing } from './types';
 
 // Adds a tick to the candles of a period by the shared rule: it updates the
 // last candle or opens a new one, and a new candle makes the oldest drop out
@@ -43,18 +43,18 @@ export function addTick(
   }
 }
 
-// Generates a stock's history up to `now`, which becomes its latest tick.
+// Generates an asset's history up to `now`, which becomes its latest tick.
 // The price path runs from the start of the oldest candle of any period, the
-// first 1Y candle, to `now`, and ends at the stock's reference price. Every
+// first 1Y candle, to `now`, and ends at the asset's reference price. Every
 // point of it is a tick, jittered as a live one, and goes into the candles of
 // every period whose history reaches back to it. The path is dropped once
 // folded: only the candles and the latest price stay.
 export function generateHistory(
-  listing: StockListing,
+  listing: AssetListing,
   now: number,
   minorUnits: number,
   random: () => number,
-): { history: StockHistory; price: number } {
+): { history: AssetHistory; price: number } {
   // Where each period's history starts, shortest period first.
   const windows = periodSchema.options.map((period) => ({
     period,
@@ -72,7 +72,7 @@ export function generateHistory(
   }
   const shift = Math.log(listing.referencePrice) - logPrices[times.length - 1];
 
-  const history: StockHistory = {
+  const history: AssetHistory = {
     '1D': [],
     '1W': [],
     '1M': [],

@@ -6,7 +6,7 @@ import {
   MINUTE,
   PERIOD_TABLE,
   START,
-  TEST_STOCKS,
+  TEST_ASSETS,
   createTestMarket,
   everyHistory,
   expectValidHistory,
@@ -92,12 +92,12 @@ describe('the periods agree', () => {
 
   test('at the start and after the market ran past candle boundaries', () => {
     const market = createTestMarket();
-    for (const { symbol } of TEST_STOCKS) {
+    for (const { symbol } of TEST_ASSETS) {
       expectPeriodsAgree(market, symbol);
     }
 
     runMarket(market, START, START + 20 * MINUTE);
-    for (const { symbol } of TEST_STOCKS) {
+    for (const { symbol } of TEST_ASSETS) {
       expectPeriodsAgree(market, symbol);
     }
   });
@@ -105,7 +105,7 @@ describe('the periods agree', () => {
 
 describe('a long run', () => {
   test('after more than a day every history still has the number of candles of its period and stays contiguous', () => {
-    const market = createTestMarket([TEST_STOCKS[1]]);
+    const market = createTestMarket([TEST_ASSETS[1]]);
 
     // In steps of half a second: late, but not stalled, so every tick that
     // came due is produced.

@@ -1,3 +1,9 @@
+export {
+  assetListResponseSchema,
+  assetSchema,
+  type Asset,
+  type AssetListResponse,
+} from './assets';
 export { applyTick } from './candles';
 export {
   apiErrorResponseSchema,
@@ -6,9 +12,11 @@ export {
 } from './errors';
 export { healthResponseSchema, type HealthResponse } from './health';
 export {
+  assetParamsSchema,
   historyQuerySchema,
   periodSchema,
   priceHistoryResponseSchema,
+  type AssetParams,
   type Candle,
   type HistoryQuery,
   type Period,
@@ -22,9 +30,3 @@ export {
   type Subscription,
   type Tick,
 } from './live';
-export {
-  stockListResponseSchema,
-  stockSchema,
-  type Stock,
-  type StockListResponse,
-} from './stocks';

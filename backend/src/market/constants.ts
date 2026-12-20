@@ -1,6 +1,6 @@
 import type { Period } from 'shared';
 
-import type { StockListing } from './types';
+import type { AssetListing } from './types';
 
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
@@ -10,9 +10,9 @@ const DAY = 24 * HOUR;
 // trades around the clock.
 export const YEAR = 365 * DAY;
 
-// The gap from one tick of a stock to its next, in whole milliseconds, drawn
+// The gap from one tick of an asset to its next, in whole milliseconds, drawn
 // anew for every tick. At most 180, not 200, so that a listener still gets at
-// least 5 ticks of every stock in any second while the timer runs a little
+// least 5 ticks of every asset in any second while the timer runs a little
 // late.
 export const TICK_GAP_MIN_MS = 100;
 export const TICK_GAP_MAX_MS = 180;
@@ -24,7 +24,7 @@ export const JITTER_BASIS_POINTS = 1.5;
 // How often the timer advances the market to the current time.
 export const TIMER_PERIOD_MS = 20;
 
-// How long ago a stock's next tick may have been due before the market stops
+// How long ago an asset's next tick may have been due before the market stops
 // producing every tick it missed and fills the stall sparsely instead.
 export const STALL_THRESHOLD_MS = 1_000;
 
@@ -163,7 +163,7 @@ const SP100: readonly (readonly [
   ['XOM', 'ExxonMobil', 154, 0.28],
 ];
 
-export const STOCKS: readonly StockListing[] = SP100.map(
+export const ASSETS: readonly AssetListing[] = SP100.map(
   ([symbol, name, referencePrice, volatility]) => ({
     symbol,
     name,
