@@ -170,6 +170,8 @@ Done when:
 
 The history of the asset's price, on its page.
 
+Details: [stages/08.2-price-chart.md](stages/08.2-price-chart.md)
+
 Depends on: Asset page.
 
 Not in this ticket: the star (Watchlist).
