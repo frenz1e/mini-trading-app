@@ -1,9 +1,27 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { createMemoryRouter } from 'react-router';
 import { RouterProvider } from 'react-router/dom';
-import { expect, test } from 'vitest';
+import type { Manager } from 'socket.io-client';
+import { expect, test, vi } from 'vitest';
 
 import { routes } from './routes';
+
+// The path of every Socket.IO connection an attempt was made to open, watched
+// from before the app's modules load, so that a socket that connects on
+// import shows here too. Kept in an array of its own: Vitest clears a mock's
+// calls before each test. No attempt goes through, so a test opens nothing
+// even when it fails.
+const connectionAttempts = await vi.hoisted(async () => {
+  const socketIo = await import('socket.io-client');
+  const attempts: string[] = [];
+  vi.spyOn(socketIo.Manager.prototype, 'open').mockImplementation(function (
+    this: Manager,
+  ) {
+    attempts.push(String(this.opts.path));
+    return this;
+  });
+  return attempts;
+});
 
 function renderAt(path: string) {
   const router = createMemoryRouter(routes, { initialEntries: [path] });
@@ -20,6 +38,13 @@ test('/ shows the asset list page inside the layout', () => {
     level: 1,
     name: 'Assets',
   });
+});
+
+test('the layout renders the connection indicator in the header, and rendering the app opens no connection', () => {
+  renderAt('/');
+
+  within(screen.getByRole('banner')).getByRole('status');
+  expect(connectionAttempts).toStrictEqual([]);
 });
 
 test.each(['AAPL', 'BRK.B', 'aapl'])(

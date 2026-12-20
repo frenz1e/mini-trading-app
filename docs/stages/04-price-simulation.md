@@ -138,8 +138,9 @@ Nothing serves them yet: that is Stage 5 · Market API.
   Stage 5 · Market API.
 - The frontend under 700 ticks a second:
   - Stage 6 · Live prices: parses every tick, and moves the latest price of
-    each asset into the store once per animation frame, and on a timer too,
-    because a hidden tab gets no animation frames;
+    each asset into the store once per animation frame; a hidden tab gets
+    none and paints nothing, so its buffer keeps one price per asset until
+    the tab returns;
   - Stage 7 · Asset list: each row changes about 7 times a second, so its
     highlight of a change is cheap and restarts; the jitter makes the up and
     down colours flicker, as a real feed does;

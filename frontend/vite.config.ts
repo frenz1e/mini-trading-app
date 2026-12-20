@@ -28,7 +28,14 @@ export default defineConfig({
     // A busy port fails the start instead of moving to the next free one.
     strictPort: true,
     proxy: {
-      '/api': `http://localhost:${String(backendPort)}`,
+      // `ws` passes the socket's WebSocket upgrades on too: without it Vite
+      // proxies HTTP requests only. `changeOrigin` is what the string form of
+      // a rule sets.
+      '/api': {
+        target: `http://localhost:${String(backendPort)}`,
+        changeOrigin: true,
+        ws: true,
+      },
     },
   },
   test: {

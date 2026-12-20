@@ -62,13 +62,13 @@ Keep concerns in separate files. In a feature or component directory, code goes 
 
 | Layer | File | Contents |
 |---|---|---|
-| Component UI | `{name}.tsx` | JSX, hooks usage, event handlers, private component-only prop/helper types, and justified local constants. No shared type contracts or non-trivial utility logic. |
+| Component UI | `{name}.tsx` | JSX, hooks usage, event handlers, private component-only prop/helper types, and justified local constants. No shared type contracts or non-trivial utility logic. At the root only in a component directory, where it is the component itself; a feature directory keeps its components in `components/`. |
 | Styles | `styles.ts` | Style definitions imported by more than one file. Styles used by a single component stay in its file. Projects that style with CSS files or utility classes keep their own convention. |
 | Types | `types.ts` | `type`, `interface`, and `enum` contracts used by more than one file or exported from the directory. Do not put private one-file component props here. |
 | Constants | `constants.ts` | Constants shared across files, or substantial configuration/maps whose extraction meaningfully improves readability. Do not create this file for small component-local values. |
 | Utilities | `utils.ts` | Pure helper functions. No React imports, no side effects. |
 | Hooks | `hooks/use-{name}.ts` | Custom hooks with business logic. One hook per file. |
-| Sub-components | `components/{name}.tsx` | Extracted child components. Never define multiple exported components in one file. |
+| Components | `components/{name}.tsx` | Every component of a feature directory, and the child components extracted from a component. Never define multiple exported components in one file. |
 | Barrel export | `index.ts` | Optional: add one only where the project uses barrel files. It is the directory's public API and re-exports only what other directories use. No logic, no components, no constants. Files inside the directory import each other by direct path, never through their own `index.ts`. Other directories import only through `index.ts`, not from internal files. |
 
 ### What Belongs Where — Decision Guide
@@ -81,6 +81,7 @@ Keep concerns in separate files. In a feature or component directory, code goes 
 - **"Is it a style imported by another file?"** → `styles.ts`
 - **"Is it a pure function with no React?"** → `utils.ts` next to the code that uses it. First check that the helper should exist at all: a trivial expression stays inline (see "Fewer abstractions, direct code"). Move it to a shared location only when other directories use it.
 - **"Is it a custom hook?"** → `hooks/use-{name}.ts`. Whether to extract a hook at all is decided by "Fewer abstractions, direct code".
+- **"Is it a component of a feature?"** → `components/{name}.tsx` inside the feature, even when it is the feature's only one. The feature's root holds its logic, types, constants and `index.ts`, so what the feature does reads apart from what it shows.
 - **"Is it a visual sub-piece of a larger component?"** → `components/{name}.tsx`. A small private piece used only by its parent may stay in the parent file, unexported.
 
 ### File Size

@@ -55,16 +55,22 @@ Why: production must not execute TypeScript. Rejected:
 - HTTP routes live under `/api`, and so does the socket: Socket.IO at
   `/api/socket/`, its `path` set to `/api/socket` on the server and the
   client alike. The frontend calls them by relative addresses. In
-  development the Vite dev server proxies `/api` to the backend, so there is
-  no CORS; in production the frontend and the API must share one origin, for
-  example behind a reverse proxy. Why the socket is under `/api` too: one
-  proxy rule covers everything the frontend sends to the backend.
+  development the Vite dev server proxies `/api` to the backend, WebSocket
+  upgrades included: the rule sets `ws`, without which Vite passes none. So
+  there is no CORS; in production the frontend and the API must share one
+  origin, for example behind a reverse proxy. Why the socket is under `/api`
+  too: one proxy rule covers everything the frontend sends to the backend.
 - WebSocket is the socket's only transport, on the server and the client:
   the server refuses long-polling. With `BACKEND_HOST=localhost` Fastify
   listens on every address `localhost` resolves to, and its servers for the
   other addresses pass only WebSocket upgrades on to the one Socket.IO is
   attached to, so a long poll there would reach Fastify's routes instead.
   Why: [stages/05-market-api.md](stages/05-market-api.md#websocket-only).
+- The server pings every 5 s and waits 5 s for the pong. The client takes
+  both values from the handshake and closes a connection that has had no
+  ping for 10 s, so they set how soon the frontend shows a silent loss of the
+  connection. Why:
+  [stages/06-live-prices.md](stages/06-live-prices.md#a-heartbeat-of-5-s-and-5-s).
 - A route's schemas — its parameters, its query and its answer — are shared
   Zod schemas converted with `z.toJSONSchema` to draft-07, the draft
   Fastify's Ajv and serializer take; Zod's default, draft 2020-12, names
@@ -365,6 +371,42 @@ Why feature folders:
   another tab sees a new pick on its next load.
 - Code that needs a colour as a value, such as the chart, reads the variable
   from the document and reads it again when the theme changes.
+
+## Frontend: live prices
+
+Why it is built this way, and what was rejected:
+[stages/06-live-prices.md](stages/06-live-prices.md).
+
+- A browser tab has one Socket.IO connection. The `live-prices` feature
+  creates the app's one instance at module level, on a socket that does not
+  connect by itself, and the entry, `main.tsx`, connects it once, outside
+  React. Importing never connects, so tests that render the app open no
+  connection.
+- The connect stays in the entry. Because the entry imports the instance,
+  an edit of the instance in development reaches the entry, and Vite reloads
+  the page, which closes the old connection. With the connect in a
+  component, the edit would stop at that component, Vite would replace the
+  instance without a reload, and the old connection would stay open next to
+  the new one. Moving the connect needs, in the same change, a
+  hot-replacement handler that closes the old connection.
+- Screens never touch the socket. A screen holds a ticker while it is shown;
+  the client compares the tickers held with those the connection is
+  subscribed to and sends only the difference, at most one `subscribe` and
+  one `unsubscribe` per task. It sends nothing while disconnected, empties
+  Socket.IO's send buffer on a drop, so nothing queued is replayed, and on
+  connect subscribes to everything held in one message.
+- The client checks its socket through an interface whose methods each have
+  one signature. Against overloads TypeScript checks Socket.IO's generic
+  `on` with its event name erased, so overloads would let an event that the
+  contract no longer has compile.
+- Ticks reach the store at most once per animation frame, the latest one
+  per ticker. An update keeps the objects of the tickers it does not change:
+  the components select their own ticker's object, and so re-render only
+  when it changes.
+- A screen reads an asset's price only through `useCurrentPrice`, which
+  picks the price with the latest time from the asset's HTTP answer and the
+  store, as "The current price" says. HTTP answers stay in TanStack Query and
+  are never copied into the store.
 
 ## Backend: the domain apart from the transport
 

@@ -109,6 +109,8 @@ Done when:
 Live prices come to the frontend here; the asset list and the asset detail
 build on them.
 
+Details: [stages/06-live-prices.md](stages/06-live-prices.md)
+
 Depends on: Market API, Visual base.
 
 Not in this ticket: the screens (Asset list, Asset detail).

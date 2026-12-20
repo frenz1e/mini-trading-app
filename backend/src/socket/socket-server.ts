@@ -29,6 +29,11 @@ export function attachSocketServer(
       transports: ['websocket'],
       // The frontend bundles the client itself.
       serveClient: false,
+      // A ping every 5 s, and 5 s for its pong: a client sees a silent loss
+      // within 10 s. Why: docs/stages/06-live-prices.md, "A heartbeat of 5 s
+      // and 5 s".
+      pingInterval: 5_000,
+      pingTimeout: 5_000,
     },
   );
 

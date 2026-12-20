@@ -277,6 +277,23 @@ test('the app closes with two clients connected, and disconnects both', async ()
   ]);
 });
 
+test("the socket's handshake announces a ping interval and a ping timeout of 5 s each", async () => {
+  const { url } = await startServer();
+  const client = createClient(url);
+  // The engine opens as the client is created, and its handshake arrives
+  // later, with the connection's first message.
+  const handshake = new Promise<{ pingInterval: number; pingTimeout: number }>(
+    (resolve) => {
+      client.io.engine.once('handshake', resolve);
+    },
+  );
+
+  expect(await handshake).toMatchObject({
+    pingInterval: 5_000,
+    pingTimeout: 5_000,
+  });
+});
+
 test('a client over long-polling is refused at the handshake', async () => {
   const { url } = await startServer();
   const client = createClient(url, 'polling');

@@ -1,5 +1,6 @@
 import { Link, Outlet, ScrollRestoration } from 'react-router';
 
+import { ConnectionIndicator } from '@/features/live-prices';
 import { ThemeToggle } from '@/features/theme';
 
 // The header's content and the page share one centred column, so they line
@@ -28,7 +29,10 @@ export function Layout() {
             </svg>
             Mini Trading App
           </Link>
-          <ThemeToggle />
+          <div className="flex items-center gap-2">
+            <ConnectionIndicator />
+            <ThemeToggle />
+          </div>
         </div>
       </header>
       <main className={`${column} py-6`}>

@@ -16,7 +16,7 @@
   },
   "devDependencies": {
     "@types/node": "^24.19.5",
-    "socket.io-client": "^4.8.4",
+    "socket.io-client": "catalog:",
     "tsdown": "0.23.11",
     "tsx": "^4.23.16"
   }
