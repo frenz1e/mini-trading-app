@@ -1,8 +1,12 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { createMemoryRouter } from 'react-router';
 import { RouterProvider } from 'react-router/dom';
 import type { Manager } from 'socket.io-client';
-import { expect, test, vi } from 'vitest';
+import { afterEach, beforeEach, expect, test, vi } from 'vitest';
+
+import { answer, stubFetch } from '@/test/fetch';
+import { fakeAsset } from '@/test/fixtures';
 
 import { routes } from './routes';
 
@@ -23,25 +27,47 @@ const connectionAttempts = await vi.hoisted(async () => {
   return attempts;
 });
 
+// The asset list's request gets one asset.
+beforeEach(() => {
+  stubFetch(answer({ assets: [fakeAsset('AAPL')] }));
+});
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
+
 function renderAt(path: string) {
   const router = createMemoryRouter(routes, { initialEntries: [path] });
-  render(<RouterProvider router={router} />);
+  // A client of the test's own, as the app has one: nothing is cached
+  // between tests, and a failed request is not retried.
+  const queryClient = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  });
+  render(
+    <QueryClientProvider client={queryClient}>
+      <RouterProvider router={router} />
+    </QueryClientProvider>,
+  );
 }
 
-test('/ shows the asset list page inside the layout', () => {
+test('/ shows the asset list inside the layout', async () => {
   renderAt('/');
 
   const header = screen.getByRole('banner');
   within(header).getByRole('link', { name: 'Mini Trading App' });
   within(header).getByRole('button', { name: /^Switch to \w+ theme$/ });
-  within(screen.getByRole('main')).getByRole('heading', {
-    level: 1,
-    name: 'Assets',
-  });
+  const main = within(screen.getByRole('main'));
+  main.getByRole('heading', { level: 1, name: 'Assets' });
+  const row = await main.findByRole('listitem');
+  expect(within(row).getByRole('link').getAttribute('href')).toBe(
+    '/assets/AAPL',
+  );
 });
 
-test('the layout renders the connection indicator in the header, and rendering the app opens no connection', () => {
+test('the layout renders the connection indicator in the header, and rendering the app opens no connection', async () => {
   renderAt('/');
+  // The list's rows hold their tickers, which must not connect either.
+  await screen.findByRole('listitem');
 
   within(screen.getByRole('banner')).getByRole('status');
   expect(connectionAttempts).toStrictEqual([]);
@@ -78,4 +104,5 @@ test("the app's name in the header leads from the detail page to the asset list"
   );
 
   await screen.findByRole('heading', { level: 1, name: 'Assets' });
+  await screen.findByRole('listitem');
 });

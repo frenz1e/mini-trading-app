@@ -141,9 +141,9 @@ Nothing serves them yet: that is Stage 5 · Market API.
     each asset into the store once per animation frame; a hidden tab gets
     none and paints nothing, so its buffer keeps one price per asset until
     the tab returns;
-  - Stage 7 · Asset list: each row changes about 7 times a second, so its
-    highlight of a change is cheap and restarts; the jitter makes the up and
-    down colours flicker, as a real feed does;
+  - Stage 7 · Asset list: each row changes about 7 times a second, so the
+    colour of its last change is cheap, and the jitter makes the up and down
+    colours flicker, as a real feed does;
   - Stage 8 · Asset detail: folds every tick into the live candle, since its
     high and low need them all, and redraws the chart once per frame.
 - Keeping the market across restarts: the history is generated again at

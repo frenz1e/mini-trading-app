@@ -91,7 +91,9 @@ Why: production must not execute TypeScript. Rejected:
   its TypeScript type says:
   - the frontend parses every response: a 2xx by the route's schema, any
     other by the error schema. A body that does not match is an error, shown
-    as a general one;
+    as a general one. Every request goes through the one request function
+    in `frontend/src/lib`, which does this and takes the schema by its
+    `parse`: `zod` is a dependency of `shared`, not of `frontend`;
   - the frontend parses every socket message; one that does not match is
     dropped and logged, and the connection stays;
   - the backend checks the parameters and the query of every request and
@@ -175,7 +177,8 @@ does not exist, 400 `INVALID_REQUEST` for a request Fastify rejects, and 500
   [stages/05-market-api.md](stages/05-market-api.md#the-tradable-thing-is-named-asset).
 - A price is a number in the asset's currency, an ISO 4217 code carried by the
   asset. The server rounds every price to the currency's minor unit, cents for
-  USD; the frontend formats prices by the currency and does not round them.
+  USD; the frontend formats prices by the currency, in `en-US`, and does not
+  round them.
   A known limit: an asset priced below its currency's minor unit, such as a
   coin under a cent, needs a precision of its own, a change to the contract
   when such an asset comes.
@@ -213,6 +216,14 @@ does not exist, 400 `INVALID_REQUEST` for a request Fastify rejects, and 500
   `time`. For each asset the client keeps the price with the latest time and
   ignores one that is not later, so a tick or an answer that arrives twice or
   late changes nothing.
+- An asset's previous price is the latest price the client knows from before
+  the current one that differs from it: the HTTP price, the latest tick, or
+  the different price before that tick, which the store keeps with it, with
+  its time, so that it can be compared with the HTTP price by time. A tick
+  with the same price keeps the previous price, and so does an answer that
+  brings the price the latest tick already gave. The direction of the last
+  change compares the current price with the previous one; with no previous
+  price there is none.
 
 ### Ticks
 
@@ -291,9 +302,14 @@ Code in `frontend/src/` is grouped by feature:
   clients.
 - `app/` — the routes, the providers and the frame every page is placed in:
   the layout, the "not found" page and the error page.
+- `test/` — the tests' setup and the helpers more than one feature's tests
+  use, such as the stub of `fetch`. Imported by tests only; a helper of one
+  feature's tests stays in that feature.
 
 Code starts inside its feature and moves to `components/`, `hooks/` or `lib/`
-once a second feature needs it.
+once a second feature needs it. A rule of the whole app, such as how an answer
+of the API is read or how a price is formatted, lives in `lib/` from the
+start.
 
 Import rules, checked by ESLint's `no-restricted-imports`:
 
@@ -339,6 +355,18 @@ Why feature folders:
   preview already do, dotted paths such as `/assets/BRK.B` included.
 - A page that throws while rendering is replaced by the error page inside the
   layout, so the header stays.
+- The page scrolls, not a list inside it: the asset list is virtualised on the
+  window. Its virtualiser writes the window's scroll when it attaches, so the
+  layout renders `ScrollRestoration` after the page: layout effects run in
+  order, and the restoration must come last. Why the window:
+  [stages/07-asset-list.md](stages/07-asset-list.md#tanstackreact-virtual-on-the-window).
+- The header is sticky, and the window's scroll padding is its height, h-14
+  and its border. `layout.tsx` and `index.css` keep the two in step: with a
+  padding short of the header, a row focused by Shift+Tab stops under it.
+  Why: [stages/07-asset-list.md](stages/07-asset-list.md#the-header-stays-at-the-top).
+- The asset list's answer stays in TanStack Query's cache for the page's
+  lifetime. The scroll restoration runs once, as Back arrives, so the list must
+  render at once from the cache, however long the user spent on a detail.
 
 ## Frontend: the theme
 
@@ -350,8 +378,10 @@ Why feature folders:
 - Text meets WCAG AA on every surface it is shown on, in both themes, and every
   colour lies inside sRGB, so the contrast does not depend on how a browser maps
   a wider colour to the screen.
-- Up and down are never told by colour alone: a screen shows a sign or an arrow
-  too.
+- The direction of a price change is told by colour alone, `up` or `down`,
+  with no arrow or sign: under the stream it changes several times a second.
+  Why:
+  [stages/07-asset-list.md](stages/07-asset-list.md#the-direction-is-told-by-colour-alone).
 - Numbers that change live use tabular figures (`tabular-nums`), so their width
   does not jump as they change. The font is Inter, served by the app itself.
 - One corner radius, `--radius`: Tailwind's own radius sizes are cleared and
@@ -390,11 +420,14 @@ Why it is built this way, and what was rejected:
   the new one. Moving the connect needs, in the same change, a
   hot-replacement handler that closes the old connection.
 - Screens never touch the socket. A screen holds a ticker while it is shown;
-  the client compares the tickers held with those the connection is
-  subscribed to and sends only the difference, at most one `subscribe` and
-  one `unsubscribe` per task. It sends nothing while disconnected, empties
-  Socket.IO's send buffer on a drop, so nothing queued is replayed, and on
-  connect subscribes to everything held in one message.
+  in the asset list, "shown" means rendered: the price cell of each row the
+  virtualiser renders, the window and its overscan, holds its ticker, and no
+  other part of the list reads a price. The client compares the tickers held
+  with those the connection is subscribed to and sends only the difference,
+  at most one `subscribe` and one `unsubscribe` per task. It sends nothing
+  while disconnected, empties Socket.IO's send buffer on a drop, so nothing
+  queued is replayed, and on connect subscribes to everything held in one
+  message.
 - The client checks its socket through an interface whose methods each have
   one signature. Against overloads TypeScript checks Socket.IO's generic
   `on` with its event name erased, so overloads would let an event that the
@@ -405,8 +438,9 @@ Why it is built this way, and what was rejected:
   when it changes.
 - A screen reads an asset's price only through `useCurrentPrice`, which
   picks the price with the latest time from the asset's HTTP answer and the
-  store, as "The current price" says. HTTP answers stay in TanStack Query and
-  are never copied into the store.
+  store, and the previous price, as "The current price" says. A component
+  keeps no copy of a price in its state. HTTP answers stay in TanStack Query
+  and are never copied into the store.
 
 ## Backend: the domain apart from the transport
 

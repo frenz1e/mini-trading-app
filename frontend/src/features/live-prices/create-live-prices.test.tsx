@@ -75,7 +75,11 @@ test('a tick that passes its schema reaches the store; one that fails is dropped
 
   socket.receive({ symbol: 'AAPL', price: 191, time: 2_000 });
   vi.advanceTimersToNextFrame();
-  expect(prices().get('AAPL')).toStrictEqual({ price: 191, time: 2_000 });
+  expect(prices().get('AAPL')).toStrictEqual({
+    price: 191,
+    time: 2_000,
+    previous: { price: 190, time: 1_000 },
+  });
   expect(consoleError).toHaveBeenCalledTimes(3);
 });
 
@@ -98,7 +102,10 @@ test('the ticks within one frame make one store update with the latest price of 
   expect(prices()).toStrictEqual(
     new Map([
       ['MSFT', { price: 400, time: 1_000 }],
-      ['AAPL', { price: 192, time: 1_200 }],
+      [
+        'AAPL',
+        { price: 192, time: 1_200, previous: { price: 190, time: 1_000 } },
+      ],
       ['GOOG', { price: 150, time: 1_100 }],
     ]),
   );
@@ -129,7 +136,66 @@ test('a tick no later than the latest known price changes nothing, whether that 
   socket.receive({ symbol: 'AAPL', price: 186, time: 2_500 });
   vi.advanceTimersToNextFrame();
   expect(updates).toHaveLength(1);
-  expect(latest()).toStrictEqual({ price: 191, time: 3_000 });
+  expect(latest()).toStrictEqual({
+    price: 191,
+    time: 3_000,
+    previous: { price: 190, time: 2_000 },
+  });
+});
+
+test("the store keeps with each ticker's latest tick the latest earlier point with another price: none for the first tick, kept across ticks of the same price, and taken from the store, not from the ticks coalesced within a frame", () => {
+  const { socket, client } = connectedClient();
+  const latest = () => client.store.getState().prices.get('AAPL');
+  function tickAt(price: number, time: number) {
+    socket.receive({ symbol: 'AAPL', price, time });
+  }
+
+  tickAt(190, 1_000);
+  vi.advanceTimersToNextFrame();
+  expect(latest()).toStrictEqual({ price: 190, time: 1_000 });
+
+  // The same price: still nothing earlier with another price.
+  tickAt(190, 1_100);
+  vi.advanceTimersToNextFrame();
+  expect(latest()).toStrictEqual({ price: 190, time: 1_100 });
+
+  tickAt(191, 1_200);
+  vi.advanceTimersToNextFrame();
+  expect(latest()).toStrictEqual({
+    price: 191,
+    time: 1_200,
+    previous: { price: 190, time: 1_100 },
+  });
+
+  tickAt(191, 1_300);
+  vi.advanceTimersToNextFrame();
+  expect(latest()).toStrictEqual({
+    price: 191,
+    time: 1_300,
+    previous: { price: 190, time: 1_100 },
+  });
+
+  // Within one frame, 192 then back to the stored price: the same price as
+  // the store's, so the previous stays.
+  tickAt(192, 1_400);
+  tickAt(191, 1_500);
+  vi.advanceTimersToNextFrame();
+  expect(latest()).toStrictEqual({
+    price: 191,
+    time: 1_500,
+    previous: { price: 190, time: 1_100 },
+  });
+
+  // Within one frame, 193 then 194: the previous is the stored point, not
+  // the coalesced 193.
+  tickAt(193, 1_600);
+  tickAt(194, 1_700);
+  vi.advanceTimersToNextFrame();
+  expect(latest()).toStrictEqual({
+    price: 194,
+    time: 1_700,
+    previous: { price: 191, time: 1_500 },
+  });
 });
 
 test('two holders of one ticker send one subscribe; the first release sends nothing, the last sends unsubscribe, and releasing twice sends nothing more', async () => {

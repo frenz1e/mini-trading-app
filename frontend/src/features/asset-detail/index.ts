@@ -1,1 +1,1 @@
-export { AssetDetailPage } from './asset-detail-page';
+export { AssetDetailPage } from './components/asset-detail-page';

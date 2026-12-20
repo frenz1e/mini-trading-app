@@ -204,7 +204,9 @@ Rejected:
 ### Prices in a Zustand store, read by selectors
 
 - The client owns a vanilla Zustand store with the connection's status and
-  the latest price of each ticker.
+  the latest price of each ticker. From Stage 7 it also keeps, with each
+  latest price, the earlier price that differs from it, and its time:
+  [stages/07-asset-list.md](stages/07-asset-list.md#the-store-keeps-the-previous-price).
 - Components read it with `useStore` and a selector. Zustand reads through
   `useSyncExternalStore`, so every component reads the same value in one
   render.

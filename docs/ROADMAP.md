@@ -127,6 +127,8 @@ Done when:
 
 The first screen of the app.
 
+Details: [stages/07-asset-list.md](stages/07-asset-list.md)
+
 Depends on: Live prices.
 
 Not in this ticket: the star and the watchlist view (Watchlist), the chart
@@ -135,8 +137,8 @@ Not in this ticket: the star and the watchlist view (Watchlist), the chart
 Done when:
 
 - The list shows the name and the current price of each asset.
-- Prices update live, and the list stays smooth with every asset updating at
-  once.
+- Prices update live, and the list stays smooth with up to 1,000 assets: only
+  the rows on screen receive live prices.
 - Opening an asset goes to its detail page.
 - Loading and error states are shown.
 

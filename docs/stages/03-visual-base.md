@@ -21,7 +21,9 @@ asset detail as empty pages. The screens fill them in later.
 ### Layout
 
 - Every page has a header with the app's name and mark, which links to the asset
-  list, and the theme toggle on the right.
+  list, and the theme toggle on the right. It stays at the top of the window
+  while the page scrolls: decided in
+  [Stage 7](07-asset-list.md#the-header-stays-at-the-top).
 - The page sits below the header in a centred column with a maximum width. Its
   side padding narrows on a phone. Stage 10 fits the finished screens to phones,
   but the frame already fits a 375px-wide screen without horizontal scrolling.
@@ -122,8 +124,9 @@ theme with the toggle. Rejected:
   one place.
 - Code that needs a colour as a value, such as the chart in Stage 8, reads the
   variable from the document and reads it again when the theme changes.
-- Up and down are never shown by colour alone. The screens also show a sign or
-  an arrow.
+- Up and down have colours of their own, `up` and `down`. The colour alone
+  tells the direction, with no sign or arrow: decided in
+  [Stage 7](07-asset-list.md#the-direction-is-told-by-colour-alone).
 
 ### shadcn
 

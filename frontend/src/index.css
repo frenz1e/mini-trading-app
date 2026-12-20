@@ -122,5 +122,11 @@
   }
   html {
     @apply font-sans;
+    /*
+     * The sticky header's height, h-14 and its 1px border, in layout.tsx:
+     * keep in step. A focused element, such as a row reached by Shift+Tab, or
+     * one scrolled into view, stops below the header instead of under it.
+     */
+    scroll-padding-top: calc(var(--spacing) * 14 + 1px);
   }
 }

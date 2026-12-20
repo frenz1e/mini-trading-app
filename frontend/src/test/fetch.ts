@@ -1,0 +1,15 @@
+// Stubs of fetch for the tests, imported by tests only.
+import { vi } from 'vitest';
+
+// An answer to give a request, a new one for each: a body is read once.
+export function answer(body: unknown, status = 200): () => Promise<Response> {
+  return () => Promise.resolve(Response.json(body, { status }));
+}
+
+// jsdom has no backend: every request gets what `respond` gives, until a
+// test changes it. Restored by `vi.unstubAllGlobals`.
+export function stubFetch(respond: () => Promise<Response>) {
+  const fetchMock = vi.fn<typeof fetch>(respond);
+  vi.stubGlobal('fetch', fetchMock);
+  return fetchMock;
+}

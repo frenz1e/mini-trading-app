@@ -2,6 +2,7 @@ import { tickSchema } from 'shared';
 import { createStore } from 'zustand/vanilla';
 
 import type {
+  LatestTick,
   LivePrices,
   LivePricesSocket,
   LivePricesState,
@@ -16,7 +17,7 @@ import type {
 export function createLivePrices(socket: LivePricesSocket): LivePrices {
   const store = createStore<LivePricesState>()(() => ({
     status: 'connecting',
-    prices: new Map<string, PricePoint>(),
+    prices: new Map<string, LatestTick>(),
   }));
 
   // Wanted: the tickers that have a holder, one holder per hold.
@@ -73,7 +74,21 @@ export function createLivePrices(socket: LivePricesSocket): LivePrices {
     frameRequested = false;
     const prices = new Map(store.getState().prices);
     for (const [symbol, point] of buffer) {
-      prices.set(symbol, point);
+      // Each tick is compared with the stored one, not with the ticks
+      // coalesced before it within the frame: a different price makes the
+      // stored point the previous, the same price keeps its previous.
+      const stored = prices.get(symbol);
+      let previous: PricePoint | undefined;
+      if (stored !== undefined) {
+        previous =
+          stored.price === point.price
+            ? stored.previous
+            : { price: stored.price, time: stored.time };
+      }
+      prices.set(
+        symbol,
+        previous === undefined ? point : { ...point, previous },
+      );
     }
     buffer.clear();
     store.setState({ prices });

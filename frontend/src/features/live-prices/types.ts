@@ -11,11 +11,27 @@ export interface PricePoint {
   time: number;
 }
 
+// A ticker's latest tick, and the latest earlier point of the ticker whose
+// price differs from it: none until a tick brings a price other than the
+// stored one. docs/ARCHITECTURE.md, "The current price".
+export interface LatestTick extends PricePoint {
+  previous?: PricePoint;
+}
+
 export interface LivePricesState {
   status: ConnectionStatus;
-  // The latest price of every ticker a tick has come for, held now or not.
+  // The latest tick of every ticker a tick has come for, held now or not.
   // An update keeps the objects of the tickers it does not change.
-  prices: ReadonlyMap<string, PricePoint>;
+  prices: ReadonlyMap<string, LatestTick>;
+}
+
+// An asset's current price and its time, and its previous price: the latest
+// earlier price the client knows that differs from the current one, if it
+// knows one.
+export interface CurrentPrice {
+  price: number;
+  time: number;
+  previousPrice?: number;
 }
 
 export interface LivePrices {

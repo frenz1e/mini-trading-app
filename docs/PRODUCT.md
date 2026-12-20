@@ -38,6 +38,8 @@ page with a price chart, and a watchlist.
 - Code a team will keep building on: quality and scalability matter.
 - Every asset's price updates at least 5 times a second; the UI stays smooth
   under the full stream.
+- The asset list is built for up to 1,000 assets: it stays smooth, and only
+  the rows on screen receive live prices.
 
 ## Tech stack
 
@@ -48,7 +50,8 @@ page with a price chart, and a watchlist.
 | Frontend | React + Vite | A single-page app; server rendering is not needed. |
 | Routing | React Router | Two screens: the asset list and the asset detail. |
 | Request data | TanStack Query | The asset list and the price history per period, with caching. |
-| Live prices, watchlist | Zustand | Only the row whose price changed re-renders; `persist` keeps the watchlist in localStorage. |
+| Long lists | TanStack Virtual | Only the rows on screen are rendered and receive live prices; follows the page's scroll. |
+| Live prices, watchlist | Zustand | Only the price whose ticker changed re-renders; `persist` keeps the watchlist in localStorage. |
 | Chart | Lightweight Charts | Built for financial charts; updates the latest point live. |
 | UI | Tailwind CSS + shadcn/ui | Accessible components copied into the repo, with our own theme; a base the team can extend. |
 | Backend | Node.js + Fastify | Serves the asset list and the price history over HTTP. |

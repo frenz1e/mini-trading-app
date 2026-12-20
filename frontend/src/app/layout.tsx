@@ -10,7 +10,12 @@ const column = 'mx-auto w-full max-w-5xl px-4 sm:px-6';
 export function Layout() {
   return (
     <>
-      <header className="border-b">
+      {/*
+        Stays at the top of the window while the page scrolls. Opaque, and
+        above the page, whose list rows are positioned. Its height, h-14 and
+        the border, is the window's scroll padding in index.css: keep in step.
+      */}
+      <header className="sticky top-0 z-10 border-b bg-background">
         <div
           className={`${column} flex h-14 items-center justify-between gap-4`}
         >
@@ -38,7 +43,12 @@ export function Layout() {
       <main className={`${column} py-6`}>
         <Outlet />
       </main>
-      {/* A new page starts at the top; Back returns to where the user left. */}
+      {/*
+        A new page starts at the top; Back returns to where the user left.
+        Keep it after <main>: the asset list's virtualiser scrolls the window
+        when it attaches, in a layout effect, and layout effects run children
+        first and siblings in order, so the restoration comes after it.
+      */}
       <ScrollRestoration />
     </>
   );
