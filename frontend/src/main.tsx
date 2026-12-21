@@ -16,8 +16,7 @@ if (!root) {
 // StrictMode's second run of effects does not touch it. Keep the connect in
 // the entry: since the entry imports the instance, an edit of the instance in
 // development reloads the page instead of opening a second connection.
-// docs/stages/06-live-prices.md, "In development, an edit of the instance
-// reloads the page".
+// docs/ARCHITECTURE.md, "Frontend: live prices".
 livePrices.connect();
 
 createRoot(root).render(

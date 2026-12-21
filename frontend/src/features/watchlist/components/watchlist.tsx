@@ -8,7 +8,7 @@ import { WatchlistList } from './watchlist-list';
 // saved tickers alone, which are there on the first render, so the
 // header has its height at the first paint and keeps it when the answer
 // comes. Without items while the list's answer loads, after it fails, or
-// when it holds none of the tickers. docs/stages/09-watchlist.md.
+// when it holds none of the tickers.
 export function Watchlist() {
   const shown = useFavoriteSymbols().length > 0;
   const assets = useWatchlistAssets();

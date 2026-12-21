@@ -1,7 +1,7 @@
+import { cn } from 'cn';
 import { memo, useMemo } from 'react';
 
 import type { PeriodChange } from '@/entities/price-history';
-import { cn } from '@/shared/lib/utils';
 
 import type { Trend } from '../types';
 

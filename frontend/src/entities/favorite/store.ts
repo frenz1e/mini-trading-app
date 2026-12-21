@@ -17,8 +17,7 @@ interface FavoriteState {
 // blocked, reading it throws: persist then keeps the favourites in memory
 // until the page closes and warns on every change. A write that fails for
 // lack of space is the one failure it passes on, out of reach at tens of
-// bytes. docs/stages/09-watchlist.md, "Zustand `persist`, with a check of
-// the saved value".
+// bytes. docs/ARCHITECTURE.md, "Frontend: favourites".
 export const useFavoriteStore = create<FavoriteState>()(
   persist((): FavoriteState => ({ symbols: [] }), {
     name: storageKey,
@@ -44,7 +43,6 @@ export function toggleFavorite(symbol: string) {
 // storage is not compared with localStorage, whose getter throws where it is
 // blocked. Such a page has no storage to be told about, so the event never
 // reaches it, and persist gives it no `persist` API.
-// docs/stages/09-watchlist.md, "Tabs in sync".
 window.addEventListener('storage', (event) => {
   if (event.key === storageKey || event.key === null) {
     void useFavoriteStore.persist.rehydrate();

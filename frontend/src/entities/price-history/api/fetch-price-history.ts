@@ -1,6 +1,6 @@
 import { priceHistoryResponseSchema, type Period } from 'shared';
 
-import { requestApi } from '@/shared/api/client';
+import { requestApi } from '@/shared/api/http-client';
 
 export function fetchPriceHistory(
   symbol: string,

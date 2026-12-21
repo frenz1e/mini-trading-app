@@ -2,7 +2,7 @@ import { useEffect } from 'react';
 import type { Asset } from 'shared';
 import { useStore } from 'zustand';
 
-import { livePrices } from '../socket';
+import { livePrices } from '../instance';
 import type { CurrentPrice } from '../types';
 import { pickCurrentPrice } from '../utils';
 

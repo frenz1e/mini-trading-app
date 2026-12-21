@@ -1,8 +1,8 @@
 import { generatePath, Link } from 'react-router';
 import type { Asset } from 'shared';
 
+import { FavoriteToggle } from '@/entities/favorite';
 import { AssetPrice } from '@/entities/live-price';
-import { FavoriteToggle } from '@/features/toggle-favorite';
 
 // What a row shows: the star, then the ticker and the name, linked to the
 // asset's detail, and the price. The star and the link are siblings: a

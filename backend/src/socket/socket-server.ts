@@ -9,8 +9,9 @@ import { Server } from 'socket.io';
 import type { MarketDataSource } from '@/market/types';
 
 // Serves the live ticks over Socket.IO on the app's own HTTP server. A
-// connection's subscriptions are rooms, one per asset, named by its ticker.
-// Why: docs/stages/05-market-api.md, "Subscriptions are Socket.IO rooms".
+// connection's subscriptions are rooms, one per asset, named by its ticker:
+// one listener on the market sends each tick to its room, so a tick is
+// encoded once for all its subscribers.
 export function attachSocketServer(
   app: FastifyInstance,
   market: MarketDataSource,
@@ -30,8 +31,8 @@ export function attachSocketServer(
       // The frontend bundles the client itself.
       serveClient: false,
       // A ping every 5 s, and 5 s for its pong: a client sees a silent loss
-      // within 10 s. Why: docs/stages/06-live-prices.md, "A heartbeat of 5 s
-      // and 5 s".
+      // within 10 s. Why: docs/ARCHITECTURE.md, "HTTP and the socket between
+      // the frontend and the backend".
       pingInterval: 5_000,
       pingTimeout: 5_000,
     },

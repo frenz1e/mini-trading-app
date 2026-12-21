@@ -2,7 +2,7 @@ import { act, render, screen } from '@testing-library/react';
 import { afterEach, expect, test } from 'vitest';
 
 import { ConnectionIndicator } from './connection-indicator';
-import { livePrices } from '../socket';
+import { livePrices } from '../instance';
 import type { ConnectionStatus } from '../types';
 
 // The indicator reads the app's instance, which never connects in tests: a

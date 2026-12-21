@@ -15,8 +15,8 @@ const OVERSCAN = 3;
 
 // The watchlist's items, virtualised on the strip's own sideways scroll:
 // only the items in view and the overscan are rendered. Nothing scrolls it
-// but the user. docs/stages/09-watchlist.md, "Scrolled by hand" and
-// "Virtualised, like the list".
+// but the user: prices that change several times a second cannot be read in
+// a moving tape.
 export function WatchlistList({ assets }: { assets: Asset[] }) {
   const scrollRef = useRef<HTMLDivElement>(null);
 

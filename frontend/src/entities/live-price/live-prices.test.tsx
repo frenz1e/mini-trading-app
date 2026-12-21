@@ -4,7 +4,7 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 
 import { FakeSocket } from '@/test/fake-socket';
 
-import { createLivePrices } from './client';
+import { createLivePrices } from './live-prices';
 import { PUBLISH_INTERVAL_MS } from './constants';
 import { connectedClient } from './test-helpers';
 import type { LivePrices, LivePricesState } from './types';

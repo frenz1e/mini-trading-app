@@ -1,7 +1,7 @@
 import { WifiOffIcon } from 'lucide-react';
 import { useStore } from 'zustand';
 
-import { livePrices } from '../socket';
+import { livePrices } from '../instance';
 
 // Shows only a lost connection; nothing while connecting or connected.
 export function ConnectionIndicator() {

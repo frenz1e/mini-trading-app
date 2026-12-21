@@ -31,8 +31,8 @@ function readColour(name: string) {
 /**
  * The line of the candles' closes, the area under it filled, the whole
  * period in view, in the colours of the change's trend. It draws the
- * difference from what it drew: docs/stages/08.2-price-chart.md, "The chart
- * draws the difference".
+ * difference from what it drew: docs/ARCHITECTURE.md, "Frontend: price
+ * history".
  */
 export function PriceChartCanvas({
   candles,
