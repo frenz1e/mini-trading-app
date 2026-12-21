@@ -38,7 +38,7 @@ The AI setup and the docs were committed before any code (`179c856`).
   status line.
 - The price simulation, the market API and the socket: Stages 4–6.
 - The screens and the watchlist: Stages 7–9.
-- Running the checks on every push: Stage 11 · Delivery.
+- Running the checks on every push: no stage covers it.
 - Serving the built frontend in production, and deployment: no stage covers
   it. The frontend calls the API by the relative address `/api`, so in
   production the frontend and the API share one origin, for example behind a
