@@ -2,20 +2,38 @@ import { tickSchema } from 'shared';
 
 import { PUBLISH_INTERVAL_MS } from './constants';
 import { createLivePricesStore } from './store';
-import type { LivePrices, LivePricesSocket, PricePoint } from './types';
+import type {
+  LivePrices,
+  LivePricesSocket,
+  PricePoint,
+  TickListener,
+} from './types';
+
+// One hold of a ticker; a subscription to its ticks also gets each tick,
+// the drop of the connection and the first tick since its subscribe.
+interface Holder {
+  listener?: TickListener;
+  onDisconnect?: () => void;
+  onReady?: () => void;
+}
 
 /**
  * The live prices over one socket: the connection's status, the latest price
  * of each ticker, and the subscriptions the screens hold. The scope and the
- * decisions: docs/stages/06-live-prices.md.
+ * decisions: docs/stages/06-live-prices.md; the listeners and the wait for
+ * ticks: docs/stages/08.2-price-chart.md.
  */
 export function createLivePrices(socket: LivePricesSocket): LivePrices {
   const store = createLivePricesStore();
 
   // Wanted: the tickers that have a holder, one holder per hold.
-  const holders = new Map<string, Set<object>>();
+  const holders = new Map<string, Set<Holder>>();
   // Sent: the tickers this connection is subscribed to.
   const sent = new Set<string>();
+  // The sent tickers a tick has come for since their subscribe: their ticks
+  // flow. A tick of a ticker comes once the server has taken its subscribe,
+  // which answers with the latest tick at once.
+  const flowing = new Set<string>();
   let syncQueued = false;
 
   // The latest tick of each ticker that has not reached the store yet.
@@ -42,6 +60,7 @@ export function createLivePrices(socket: LivePricesSocket): LivePrices {
     if (removed.length > 0) {
       for (const symbol of removed) {
         sent.delete(symbol);
+        flowing.delete(symbol);
       }
       socket.emit('unsubscribe', { symbols: removed });
     }
@@ -118,8 +137,16 @@ export function createLivePrices(socket: LivePricesSocket): LivePrices {
   // released meanwhile would then stay on the server.
   socket.on('disconnect', () => {
     sent.clear();
+    // Before the status changes: whoever watches it for the drop finds the
+    // ticks no longer flowing.
+    flowing.clear();
     socket.sendBuffer = [];
     store.setState({ status: 'disconnected' });
+    for (const subscriptions of holders.values()) {
+      for (const holder of subscriptions) {
+        holder.onDisconnect?.();
+      }
+    }
   });
 
   // A failed attempt, the first one included. Socket.IO tries again.
@@ -135,6 +162,15 @@ export function createLivePrices(socket: LivePricesSocket): LivePrices {
       return;
     }
     const { symbol, price, time } = result.data;
+    // Before the check below: the latest tick the server sends on subscribe
+    // may be one the client knows already, and it proves the subscription
+    // all the same.
+    if (sent.has(symbol) && !flowing.has(symbol)) {
+      flowing.add(symbol);
+      for (const holder of holders.get(symbol) ?? []) {
+        holder.onReady?.();
+      }
+    }
     // A tick that arrives twice or late changes nothing: docs/ARCHITECTURE.md,
     // "The current price".
     const latest = buffer.get(symbol) ?? store.getState().prices.get(symbol);
@@ -143,7 +179,31 @@ export function createLivePrices(socket: LivePricesSocket): LivePrices {
     }
     buffer.set(symbol, { price, time });
     requestFlush();
+    // Every tick, not the store's latest one per interval: a chart needs
+    // the last tick of each of its intervals.
+    for (const holder of holders.get(symbol) ?? []) {
+      holder.listener?.({ price, time });
+    }
   });
+
+  function hold(symbol: string, holder: Holder) {
+    const symbolHolders = holders.get(symbol) ?? new Set<Holder>();
+    symbolHolders.add(holder);
+    holders.set(symbol, symbolHolders);
+    queueSync();
+
+    return () => {
+      const current = holders.get(symbol);
+      // Released already: the ticker's holders no longer include it.
+      if (current === undefined || !current.delete(holder)) {
+        return;
+      }
+      if (current.size === 0) {
+        holders.delete(symbol);
+      }
+      queueSync();
+    };
+  }
 
   return {
     store,
@@ -151,22 +211,34 @@ export function createLivePrices(socket: LivePricesSocket): LivePrices {
       socket.connect();
     },
     hold(symbol) {
-      const holder = {};
-      const symbolHolders = holders.get(symbol) ?? new Set<object>();
-      symbolHolders.add(holder);
-      holders.set(symbol, symbolHolders);
-      queueSync();
-
-      return () => {
-        const current = holders.get(symbol);
-        // Released already: the ticker's holders no longer include it.
-        if (current === undefined || !current.delete(holder)) {
-          return;
+      return hold(symbol, {});
+    },
+    subscribeToTicks(symbol, listener, onDisconnect) {
+      // Waiting belongs to this subscription. A later subscriber to the
+      // same symbol cannot complete a wait after this one has left.
+      const waiting = new Set<() => void>();
+      function resume() {
+        for (const finish of waiting) {
+          finish();
         }
-        if (current.size === 0) {
-          holders.delete(symbol);
-        }
-        queueSync();
+      }
+      const holder = { listener, onDisconnect, onReady: resume };
+      return {
+        unsubscribe: hold(symbol, holder),
+        async waitUntilReady(signal) {
+          if (!flowing.has(symbol) && !signal.aborted) {
+            await new Promise<void>((resolve) => {
+              function finish() {
+                waiting.delete(finish);
+                signal.removeEventListener('abort', finish);
+                resolve();
+              }
+              waiting.add(finish);
+              signal.addEventListener('abort', finish);
+            });
+          }
+          signal.throwIfAborted();
+        },
       };
     },
   };

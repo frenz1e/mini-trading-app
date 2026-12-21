@@ -19,4 +19,4 @@ const socket: Socket<ServerToClientEvents, ClientToServerEvents> = io({
   autoConnect: false,
 });
 
-export const livePrices = createLivePrices(socket);
+export const { subscribeToTicks, ...livePrices } = createLivePrices(socket);

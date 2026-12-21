@@ -34,17 +34,35 @@ export interface CurrentPrice {
   previousPrice?: number;
 }
 
+// Gets the ticks of a held ticker. It must not throw: the socket's handler
+// calls it, and would stop at the exception.
+export type TickListener = (tick: PricePoint) => void;
+
 export interface LivePrices {
   store: StoreApi<LivePricesState>;
   // Opens the connection once; from then on Socket.IO reconnects by itself.
   connect(): void;
-  // Holds the ticker, so that its ticks come, until the returned release is
-  // called. Releasing twice changes nothing.
+  // Holds the ticker until the returned release is called.
   hold(symbol: string): () => void;
+  // Each subscriber gets every accepted tick, independently of the store's
+  // publication interval. A disconnect means that ticks may be missing.
+  subscribeToTicks: (
+    symbol: string,
+    onTick: TickListener,
+    onDisconnect?: () => void,
+  ) => {
+    // Resolves with the ticker's first tick since the subscribe, a repeated
+    // one included, as it proves the subscription; at once while its ticks
+    // flow. After a drop it waits for the new connection's tick. Only the
+    // signal ends it otherwise, with its reason: an unsubscribe does not.
+    waitUntilReady(signal: AbortSignal): Promise<void>;
+    unsubscribe(): void;
+  };
 }
 
 // The part of Socket.IO's client socket the live prices use. The app's
-// socket fits it without a cast, and a test's fake implements it.
+// socket fits it without a cast, and so does the tests' fake, by its shape:
+// tsc checks it where a test builds a client on it.
 export interface LivePricesSocket {
   readonly connected: boolean;
   // Socket.IO's own buffer of what was emitted while it was not connected or
