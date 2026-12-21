@@ -3,6 +3,7 @@ import type { Asset, Period } from 'shared';
 
 import { useCurrentPrice } from '@/entities/live-price';
 import { periodChange } from '@/entities/price-history';
+import { ErrorBlock } from '@/shared/ui/error-block';
 
 import { useLiveHistory } from '../hooks/use-live-history';
 import { trendOf } from '../utils';
@@ -10,7 +11,6 @@ import { PeriodSwitch } from './period-switch';
 import { PriceChange } from './price-change';
 import { PriceChangePlaceholder } from './price-change-placeholder';
 import { PriceChartCanvas } from './price-chart-canvas';
-import { PriceChartError } from './price-chart-error';
 import { PriceChartPlaceholder } from './price-chart-placeholder';
 
 // The asset's history over the selected period: the change over it, under
@@ -56,11 +56,15 @@ export function PriceChart({ asset }: { asset: Asset }) {
       <p role="status" className="sr-only">
         {loading && 'Loading the chart…'}
       </p>
+      {/*
+        A failed load or refresh of the history. Each message is the same for
+        every error: no answer, any code, a body that fails its schema.
+      */}
       {failed && (
-        <PriceChartError message="Couldn't load the chart." onRetry={retry} />
+        <ErrorBlock message="Couldn't load the chart." onRetry={retry} />
       )}
       {refreshFailed && (
-        <PriceChartError message="Couldn't update the chart." onRetry={retry} />
+        <ErrorBlock message="Couldn't update the chart." onRetry={retry} />
       )}
       {history !== undefined && trend !== undefined && (
         <PriceChartCanvas candles={history.candles} trend={trend} />

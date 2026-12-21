@@ -23,7 +23,7 @@ export function Watchlist() {
       // The strip's one height, whatever it shows, and its mark: both are in
       // the window's scroll padding in index.css, keep in step.
       data-watchlist
-      className="h-10"
+      className="h-8"
     >
       {assets.length > 0 && <WatchlistList assets={assets} />}
     </nav>

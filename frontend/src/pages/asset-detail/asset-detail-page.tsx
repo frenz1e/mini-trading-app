@@ -7,13 +7,8 @@ import { useCurrentPrice } from '@/entities/live-price';
 import { PriceChart } from '@/features/price-chart';
 import { NotFoundPage } from '@/pages/not-found-page';
 import { formatPrice } from '@/shared/lib/format-price';
-import { Button } from '@/shared/ui/button';
-
-// The bars that stand for the name and the price while the asset loads,
-// hidden from assistive technology, which the status tells. Each is as tall
-// as the line it stands for, with its margins, so the page does not jump
-// when the asset comes.
-const placeholder = 'rounded-sm bg-muted motion-safe:animate-pulse';
+import { ErrorBlock } from '@/shared/ui/error-block';
+import { PlaceholderBar } from '@/shared/ui/placeholder-bar';
 
 export function AssetDetailPage() {
   // The ticker as the address has it: React Router decodes the segment, so
@@ -53,9 +48,12 @@ export function AssetDetailPage() {
         {asset !== undefined && (
           <p className="text-muted-foreground">{asset.name}</p>
         )}
-        {loading && (
-          <div aria-hidden="true" className={`my-1 h-4 w-48 ${placeholder}`} />
-        )}
+        {/*
+          While the asset loads, a bar stands for the name here and one for
+          the price below, each as tall as its line, with its margins, so the
+          page does not jump when the asset comes.
+        */}
+        {loading && <PlaceholderBar className="my-1 h-4 w-48" />}
       </div>
       {/*
         Mounts with the page already saying "Loading the asset…", so the
@@ -66,23 +64,16 @@ export function AssetDetailPage() {
         {loading && 'Loading the asset…'}
       </p>
       {asset !== undefined && <Price asset={asset} />}
-      {loading && (
-        <div aria-hidden="true" className={`my-1 h-8 w-40 ${placeholder}`} />
-      )}
+      {loading && <PlaceholderBar className="my-1 h-8 w-40" />}
       {failed && (
         // One text for every error: no answer, any code, a body that fails
         // its schema.
-        <div className="flex flex-col items-start gap-4">
-          <p role="alert">Couldn't load the asset.</p>
-          <Button
-            variant="outline"
-            onClick={() => {
-              void refetch();
-            }}
-          >
-            Try again
-          </Button>
-        </div>
+        <ErrorBlock
+          message="Couldn't load the asset."
+          onRetry={() => {
+            void refetch();
+          }}
+        />
       )}
       {/* Keyed by the ticker: another asset opens on 1D. */}
       {asset !== undefined && <PriceChart key={asset.symbol} asset={asset} />}

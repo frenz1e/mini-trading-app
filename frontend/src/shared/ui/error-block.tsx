@@ -1,9 +1,8 @@
-import { Button } from '@/shared/ui/button';
+import { Button } from './button';
 
-// A failed load or refresh of the history, with "Try again". Its message is
-// the same for every error: no answer, any code, a body that fails its
-// schema.
-export function PriceChartError({
+// A failed load or refresh: the screen's own message, and "Try again",
+// which calls `onRetry`.
+export function ErrorBlock({
   message,
   onRetry,
 }: {

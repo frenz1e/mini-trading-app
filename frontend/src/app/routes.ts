@@ -19,6 +19,7 @@ export const routes: RouteObject[] = [
         ErrorBoundary: ErrorPage,
         children: [
           { index: true, Component: AssetListPage },
+          // The address assetPath in entities/asset builds: keep in step.
           { path: 'assets/:symbol', Component: AssetDetailPage },
           { path: '*', Component: NotFoundPage },
         ],
