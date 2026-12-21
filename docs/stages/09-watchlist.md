@@ -125,21 +125,22 @@ localStorage. Rejected: no sync, a star lost after a click in another tab.
 
 ### Where the code lives
 
-Three slices. `entities/favorite` owns the starred tickers: their order,
+Two slices. `entities/favorite` owns the starred tickers: their order,
 starring, the saved value and the tabs in sync; its store stays inside,
-behind two hooks and `toggleFavorite`. `features/toggle-favorite` is the
-star, placed by each page. `features/watchlist` is the strip, placed by the
-layout under the header: one hook joins the answer's assets with the
-starred tickers, in their order, skipping the ones the answer does not hold.
+behind the star, `FavoriteToggle`, a hook and `toggleFavorite`. The star is
+the entity's UI: the asset list's feature shows it in a row and the asset's
+page places it. `features/watchlist` is the strip, placed by the layout
+under the header: one hook joins the answer's assets with the starred
+tickers, in their order, skipping the ones the answer does not hold.
 
-Starring an asset and following the starred ones are two capabilities over
-one state. Features do not import each other, so the state lies below them.
+Features do not import each other, so the state and the star, which the
+list's feature and the strip's need, lie below them.
 
 Rejected: one slice `features/watchlist` with the state, the star and the
-strip, two capabilities and domain state in a feature; the star as the
-entity's UI, a user action, which is a feature as the theme's toggle is;
-the strip in `app/`, product logic in the frame of the app; a `widgets/`
-layer, a new layer for one component.
+strip, two capabilities and domain state in a feature; the star as a
+feature of its own, `toggle-favorite`, which the list's feature could not
+import; the strip in `app/`, product logic in the frame of the app; a
+`widgets/` layer, a new layer for one component.
 
 The coloured price moves from the list page to the live-price entity: the
 list and the strip show it the same way. A row's link and its star are

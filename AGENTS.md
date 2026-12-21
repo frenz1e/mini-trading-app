@@ -1,24 +1,34 @@
 # Guidelines for TypeScript/React Projects
 
-Project-specific instructions and the project's established conventions take precedence over these rules.
-
 These rules are for code we write. Code that a library or tool generates or copies into the repository — components added by a CLI, generated clients, scaffolding — keeps the structure it came with: do not reshape it to fit these rules, and do not copy its structure into our own code.
 
 ## Project Docs
 
-Before changing code, read the sections of `docs/ARCHITECTURE.md` that cover the area you change, and `docs/PRODUCT.md` when the task changes what the app does. Consult `docs/ROADMAP.md` when planning or working on a roadmap stage.
-
 | Doc | What it holds | Who changes it |
 |---|---|---|
 | `docs/PRODUCT.md` | What the app does and does not do | The user. Propose a change; do not make it. |
-| `docs/ROADMAP.md` | The stages, their order and their "Done when" | The user. A ticket only adds the `Details:` link to its stage. |
-| `docs/ARCHITECTURE.md` | How the system is built now | Whoever changes the code, in the same change. |
+| `docs/ARCHITECTURE.md` | How the system is built now, and why | Whoever changes the code, in the same change. |
 
-Keep `docs/ARCHITECTURE.md` self-contained. Record intentional behaviour, decisions, rationale, relevant rejected alternatives and rules that span modules. Explain them directly without relying on ticket history.
+Read `docs/PRODUCT.md` when the task changes what the app does.
+
+`docs/ARCHITECTURE.md` holds what the code does not show. Do not read it whole, and do not decide by guess whether you need it: find what you change in the table and read every section it names, in full, before changing code. A change that fits several rows reads them all. If no row fits, read the document's headings and pick by them.
+
+| You change | Read in `docs/ARCHITECTURE.md` |
+|---|---|
+| Dependencies, the build, tsconfig, lint or format settings, or how packages import each other | "Packages", "Development and production", "The `@/` alias", "Toolchain" |
+| An HTTP route, a socket event, a schema in `shared`, or code that calls or serves one | "HTTP and the socket between the frontend and the backend", "The contract": "Addresses", "Errors" |
+| Prices, ticks, candles, history or subscriptions, on either side | "The contract": "Values", "Candles", "The current price", "Ticks", "Subscriptions" |
+| A frontend slice: adding, moving or splitting one | "Frontend: simplified Feature-Sliced Design" |
+| Routes, the layout, the header, navigation or scroll | "Frontend: addresses" |
+| Colours, the theme, fonts or the chart's colours | "Frontend: the theme" |
+| The live prices, their socket, or a component that shows a price | "Frontend: live prices" |
+| The chart or the price history | "Frontend: price history" |
+| The star or the watchlist | "Frontend: favourites" |
+| Anything in `backend/src` | "Backend: the domain apart from the transport" |
+
+Keep `docs/ARCHITECTURE.md` self-contained. Record intentional behaviour, decisions, rationale, relevant rejected alternatives and rules that span modules. Explain them directly without relying on ticket history. The rules for writing code are in this file, and the document does not repeat them.
 
 The shape of the contract — fields and types — lives in the schemas in `shared`; the document links to them instead of repeating them. No retelling of the code: folder lists, file lists and type definitions stay in the code.
-
-Before finishing, check the change against `docs/PRODUCT.md` and `docs/ARCHITECTURE.md`. Check `docs/ROADMAP.md` if the task affects a stage. Update the architecture in the same change and ask the user about any necessary product or roadmap changes.
 
 ## External Services
 
@@ -52,37 +62,75 @@ Before finishing, check the change against `docs/PRODUCT.md` and `docs/ARCHITECT
 
 Do not assume a single search caught everything. After the change, run the typecheck: it catches most references that text search missed.
 
+## Frontend Architecture
+
+A simplified Feature-Sliced Design. A slice is one folder of `pages/`, `features/` or `entities/`. The decisions made by these rules, with their reasons, are in `docs/ARCHITECTURE.md`, "Frontend: simplified Feature-Sliced Design".
+
+### Which layer
+
+Ask in order. The first yes decides.
+
+1. Does it know nothing of the domain, so that it would work unchanged in an app about something else? → `shared/`.
+2. Is it the data, state or rules of one domain concept, or UI that shows or changes that concept's state alone? → `entities/<concept>`.
+3. Is it bound to one address: it reads the route's parameters, finds the entity they name, sets the heading or arranges the blocks? → `pages/<screen>`.
+4. Does it wrap every page: startup, providers, routes, the layout? → `app/`.
+5. Anything else the user sees or does → `features/<capability>`.
+
+The layer follows what the code is for, not its size. A helper is the one case that counts its users: a helper that knows nothing of the domain stays in the slice that uses it until a second slice needs it, and then moves to `shared/`. A domain rule goes to its entity even with one caller.
+
+### What a layer holds
+
+| Layer | Holds | Imports |
+|---|---|---|
+| `shared/` | Transports, formatting, browser settings. UI without state: props in, events out | Libraries and the contract |
+| `entities/` | One concept's requests, cache, store and rules. UI that reads its own store or takes its data as props | `shared/` |
+| `features/` | A self-contained block: it loads its data and shows its own loading, error and empty states | `entities/`, `shared/` |
+| `pages/` | One route: its parameters and the entity they name, with that lookup's loading, error and "Page not found"; the heading; the arrangement of blocks | `features/`, `entities/`, `shared/` |
+| `app/` | Providers, routes and the layout, which places features and entity UI. No product UI of its own | Every layer below |
+
+A page is named after its screen (`asset-list`), a feature after the capability (`price-chart`, `toggle-theme`), an entity after the concept, in the singular (`live-price`).
+
+### Where two layers meet
+
+- **Entity or feature.** Entity UI shows no loading, error or empty state of a request and uses no second entity. Either one makes the block a feature. An entity may take another entity's data as an argument, as in `useCurrentPrice(asset)`: the type is the contract's.
+- **Feature or page.** A block that would move to another screen unchanged is a feature. What only its address explains is the page. A screen that is one such block stays a thin page: the heading and the feature.
+- **A user's action is not always a feature.** A control over one entity's state is that entity's UI, as `FavoriteToggle` is. A control over state outside the domain is a feature, as `toggle-theme` is, because UI in `shared/` has no state.
+- **An entity of its own or a part of another.** A concept is an entity of its own when it has its own address in the API, its own cache or store and its own rules.
+- **A query hook in an entity or in a feature.** It lives in the entity that owns the data. When its cache policy and loading exist for one feature, the feature keeps the hook and the entity exports only the request and its rules.
+
+### When the rules collide
+
+- Two slices of one layer need the same code: it moves one layer down, never sideways.
+- A feature needs another feature's UI: that UI is not a feature. If it works with one entity, it belongs to that entity; if with several, it goes inside the feature that needs it.
+- Two entities need each other: a feature joins them, or they are one entity.
+
+### Imports
+
+- Dependencies follow `app → pages → features → entities → shared`. Imports may skip layers. Slices of one layer do not import each other.
+- The only page another page may import is `NotFoundPage`: an unknown route or ticker keeps its address. Navigation tests may import several pages.
+- Within a slice, use direct relative imports, never the slice's own `index.ts`. Other slices import through `@/<layer>/<slice>`, whose `index.ts` re-exports only what other slices use. The same holds for `@/shared/theme`. Shared utilities and shadcn components are imported by their file.
+- The import `shared` is the workspace package with the API contract. `@/shared` is frontend code.
+- ESLint checks these paths, in type imports, re-exports and dynamic imports too. Only tests import from `@/test`, which holds the setup and the helpers several suites use.
+
 ## File Structure
 
-Keep concerns in separate files. In a feature or component directory, code goes where this table puts it. Create a file only when it has content. The table picks the file inside a directory; which directory, layer or module the code belongs to follows the project's architecture (`docs/ARCHITECTURE.md`), by the code's purpose rather than by how many places use it.
+Keep concerns in separate files. Inside a slice or a module, code goes where this table puts it. Create a file only when it has content. Files and directories are kebab-case, React components PascalCase.
 
-| Layer | File | Contents |
-|---|---|---|
-| Component UI | `{name}.tsx` | JSX, hooks usage, event handlers, private component-only prop/helper types, and justified local constants. No shared type contracts or non-trivial utility logic. At the root only in a component directory, where it is the component itself; a feature directory keeps its components in `components/`. |
-| Styles | `styles.ts` | Style definitions imported by more than one file. Styles used by a single component stay in its file. Projects that style with CSS files or utility classes keep their own convention. |
-| Types | `types.ts` | `type`, `interface`, and `enum` contracts used by more than one file or exported from the directory. Do not put private one-file component props here. |
-| Constants | `constants.ts` | Constants shared across files, or substantial configuration/maps whose extraction meaningfully improves readability. Do not create this file for small component-local values. |
-| Utilities | `utils.ts` | Pure helper functions. No React imports, no side effects. |
-| Hooks | `hooks/use-{name}.ts` | Custom hooks with business logic. One hook per file. |
-| Components | `components/{name}.tsx` | Every component of a feature directory, and the child components extracted from a component. Never define multiple exported components in one file. |
-| Barrel export | `index.ts` | Optional: add one only where the project uses barrel files. It is the directory's public API and re-exports only what other directories use. No logic, no components, no constants. Files inside the directory import each other by direct path, never through their own `index.ts`. Other directories import only through `index.ts`, not from internal files. |
+| File | Contents |
+|---|---|
+| `components/{name}.tsx` | Every component of a feature or an entity, and the child components of a page. One exported component per file. A visual block — a placeholder, an error block, a row — gets its own file even when one parent uses it. A private component of a single element may stay in its parent's file, unexported. |
+| `{name}-page.tsx` | The page's component, at the root of its slice: the only component a slice keeps at its root. A standalone page can be a single file in `pages/`. |
+| `hooks/use-{name}.ts` | A custom hook with logic, one per file. A query hook defines its query key and cache policy. Whether to extract a hook at all is decided by "Fewer abstractions, direct code". |
+| `api/fetch-{resource}.ts` | An entity's HTTP read, `fetch<Resource>`: it passes the address, the schema and the abort signal to the shared HTTP client. `get*` names are for synchronous reads. |
+| `store.ts` | An entity's domain store and its factory. |
+| `types.ts` | Types used by more than one file or exported from the directory. A type one file uses stays in that file, and moves here in the change that reuses it. |
+| `constants.ts` | Constants shared across files, or a map or configuration large enough to obscure its component. An obvious one-off value stays inline. A value whose name explains a non-obvious rule or keeps related uses in step is a local constant in the file that owns it. |
+| `utils.ts` | Pure helpers: no React, no side effects. A trivial expression stays inline. |
+| `styles.ts` | Style definitions imported by more than one file. Styles of one component stay in its file. |
+| `index.ts` | A slice's public API: re-exports only. No logic, no components, no constants. |
+| `{name}.test.ts(x)`, `test-helpers.ts(x)` | Tests and their helpers, next to the code they cover. |
 
-### What Belongs Where — Decision Guide
-
-- **"Is it a type shared by multiple files, exported from the directory, or a stable feature contract?"** → `types.ts`. When a local type becomes reused, move it there as part of that change.
-- **"Is it a private prop/helper type used by only one component, hook, or utility file?"** → keep it in that file
-- **"Is it an obvious value used in one place (a dimension, spacing, a one-off literal)?"** → inline it at the point of use; do not create a named constant just to replace a literal. Repeating a width and height for the same icon does not by itself justify a size object or named constant.
-- **"Does naming a value explain a non-obvious rule or keep related uses in sync?"** → use a local constant in the owning file
-- **"Is the constant shared across files, or is the configuration/map substantial enough to obscure the component?"** → consider `constants.ts`; extraction must provide real value. The number of local constants alone is not a reason to move them or to split the file.
-- **"Is it a style imported by another file?"** → `styles.ts`
-- **"Is it a pure function with no React?"** → `utils.ts` next to the code that uses it. First check that the helper should exist at all: a trivial expression stays inline (see "Fewer abstractions, direct code"). A domain rule goes to the module that owns its domain, even with one caller; any other helper moves to a shared location only when other directories use it.
-- **"Is it a custom hook?"** → `hooks/use-{name}.ts`. Whether to extract a hook at all is decided by "Fewer abstractions, direct code".
-- **"Is it a component of a feature?"** → `components/{name}.tsx` inside the feature, even when it is the feature's only one. The feature's root holds its logic, types, constants and `index.ts`, so what the feature does reads apart from what it shows.
-- **"Is it a visual sub-piece of a larger component?"** → `components/{name}.tsx`. A small private piece used only by its parent may stay in the parent file, unexported.
-
-### File Size
-
-Split a file that exceeds ~300 lines (excluding imports): extract sub-components, hooks, and utilities as the table describes.
+Split a file that exceeds ~300 lines (excluding imports): extract sub-components, hooks and utilities as the table describes.
 
 ## Code Simplicity
 
@@ -91,19 +139,17 @@ Split a file that exceeds ~300 lines (excluding imports): extract sub-components
 
 ## Data and UI
 
-The data layer is everything that produces data for components: API clients, stores, selectors, view-models, and hooks that load or compute data.
+The data layer is everything that produces data for components: API clients, stores, selectors, and hooks that load or compute data.
 
-- **The data layer returns data, the UI decides how to show it.** The data layer returns facts, statuses, numbers, boolean flags, and raw entities; it does not decide how things look on screen. A view-model may aggregate data for a screen, but it must not turn into a "ready-to-render object" with strings, styles, and prebuilt UI substructures. Everything related to text, styling, layout, typography, truncation, chips, labels, visual states, and element composition lives in the component or next to it.
-  - Do not add fields only because it is convenient for the component to receive them precomputed. If a field can be derived from existing data directly in the UI, it does not belong in the data layer.
-  - Do not pre-shape data for the UI: no structures like `ItemLabelsModel` when the UI can take `items` and decide on its own what to show, where to truncate, and how to style it.
-- **No ready-made strings from the data layer.** It must not return user-facing text: no `title`, `subtitle`, `primaryText`, `headerText`, `emptyMessage`, or `badgeLabel`. Return a status or code; the UI maps it to text.
-- **No presentational flags in the data layer.** Fields like `muted`, `isSecondaryTone`, `isTappable`, `showChevron`, or `visualState` do not belong there if they are purely presentational. Behavior flags are named concretely and live at the correct level: `checkoutDisabled` is clear, while `isTappable` is too generic and UI-ish.
-- **Data-layer names describe meaning, not appearance.** Bad: `badge`, `overlay`, `primaryText`, `headerText`, `muted`. Good names describe the actual state or behavior: `orderStatus`, `paymentCompleted`, `orderDelivered`, `scheduledAt`, `items`, `checkoutDisabled`. UI components may keep visual names like `Badge`.
-- **One fact per field.** If there are two different facts, there should be two fields. For example, do not merge `paymentCompleted` and `orderDelivered` into one vague status if the UI or logic needs to distinguish them.
+- **The data layer returns data, the UI decides how to show it.** The data layer returns facts, statuses, numbers, flags and raw entities. Text, styling, layout, truncation, labels, visual states and the composition of elements live in the component or next to it.
+- **No text and no presentational fields from the data layer.** No `title`, `emptyMessage` or `badgeLabel`, no `muted` or `showChevron`: return a status or a code, and the UI maps it. A behaviour flag is named concretely: `checkoutDisabled`, not `isTappable`.
+- **No fields for the component's convenience.** What the UI can derive from existing data is derived in the UI. No view model shaped as a ready-to-render object.
+- **Names describe meaning, not appearance, and one fact takes one field.** `orderStatus` and `scheduledAt`, not `badge` and `primaryText`. Two facts the UI or the logic tells apart, such as `paymentCompleted` and `orderDelivered`, are two fields.
 
 ## React
 
 - **Derive, don't sync.** Compute values from props and state during render instead of copying them into state and syncing with `useEffect`. Use effects only to synchronize with something outside React — subscriptions, timers, network, browser or native APIs — and clean them up.
+- **Declarative render.** The returned JSX states each state as a flat condition, such as `{loading && <Placeholder />}`. Do not build JSX in a variable through `if`/`else` or assign it in branches.
 - **Do not define components inside components.** A component declared in another component's body is a new type on every render, so React remounts it and drops its state. Declare it at module level and pass data through props.
 - **Stable keys.** List keys come from the data (an `id`), not from the array index, unless the list is static and never reordered.
 
@@ -121,11 +167,13 @@ This covers `//`, `/* */`, and JSDoc in app code, tests, scripts, and server cod
 
 ## Before Finishing
 
-Before reporting the task as done, run:
-- the project's linter with autofix, limited to the changed files so unrelated files are not reformatted;
-- the typecheck;
-- the tests relevant to the change.
+Run `nvm use` first: Node is pinned by `.nvmrc`, and pnpm refuses another version. Before reporting the task as done, run:
+- `pnpm exec prettier --write` and `pnpm exec eslint --fix` on the changed files only, so unrelated files are not reformatted;
+- `pnpm run typecheck`;
+- `pnpm exec vitest run` with the paths of the tests relevant to the change.
+
+`pnpm check` runs all of it for the whole repository, with the build.
 
 Fix the failures your change caused. Report failures that existed before, and any check you could not run, instead of claiming everything passes.
 
-Then check the project docs against the change, as "Project Docs" describes.
+Then check the change against `docs/PRODUCT.md` and the sections of `docs/ARCHITECTURE.md` it touches. Update the architecture in the same change, and ask the user about any product change it needs.
