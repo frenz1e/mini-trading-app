@@ -18,17 +18,27 @@ const OVERSCAN = 8;
 export function AssetList({ assets }: { assets: Asset[] }) {
   const listRef = useRef<HTMLUListElement>(null);
   // Where the list starts in the document: the virtualiser reads the
-  // window's scroll, which counts from the top of the page. Measured once,
-  // before the first paint. Content above the list that changes height
-  // later shifts the rows needed by as much, which the overscan absorbs up
-  // to 448 px.
+  // window's scroll, which counts from the top of the page. Measured before
+  // the first paint, and again on every change of the page's height: content
+  // above the list that grows or shrinks moves the list, and the rows needed,
+  // by as much, and changes the page's height with it. A measure that finds
+  // the same place renders nothing.
   const [scrollMargin, setScrollMargin] = useState(0);
 
   useLayoutEffect(() => {
     const list = listRef.current;
-    if (list !== null) {
-      setScrollMargin(list.getBoundingClientRect().top + window.scrollY);
+    if (list === null) {
+      return;
     }
+    const measure = () => {
+      setScrollMargin(list.getBoundingClientRect().top + window.scrollY);
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(document.body);
+    return () => {
+      observer.disconnect();
+    };
   }, []);
 
   const virtualizer = useWindowVirtualizer({

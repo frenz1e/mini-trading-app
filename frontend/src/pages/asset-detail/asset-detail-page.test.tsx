@@ -52,10 +52,11 @@ function renderAt(path: string, children?: ReactNode) {
   return { router, unmount };
 }
 
-// The placeholders, hidden from assistive technology: the page's two, for
-// the name and the price, the list's one block of rows, or none.
+// The placeholders, blocks hidden from assistive technology: the page's two,
+// for the name and the price, the list's one block of rows, or none. The
+// stars' icons are hidden too, and are not placeholders.
 function placeholders() {
-  return document.querySelectorAll('[aria-hidden="true"]');
+  return document.querySelectorAll('div[aria-hidden="true"]');
 }
 
 function loadingStatus() {

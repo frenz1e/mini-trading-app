@@ -75,9 +75,10 @@ function renderPage(
   return { router, answers, requests };
 }
 
-// The placeholders, hidden from assistive technology.
+// The placeholders, blocks hidden from assistive technology. The star's icon
+// is hidden too, and is not a placeholder.
 function placeholders() {
-  return document.querySelectorAll('[aria-hidden="true"]');
+  return document.querySelectorAll('div[aria-hidden="true"]');
 }
 
 test("another asset's page opens on 1D and requests that asset's day", async () => {

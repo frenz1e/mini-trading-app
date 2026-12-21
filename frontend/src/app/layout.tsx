@@ -2,6 +2,7 @@ import { Link, Outlet, ScrollRestoration } from 'react-router';
 
 import { ConnectionIndicator } from '@/entities/live-price';
 import { ThemeToggle } from '@/features/toggle-theme';
+import { Watchlist } from '@/features/watchlist';
 
 // The header's content and the page share one centred column, so they line
 // up. The side padding narrows on a phone.
@@ -12,8 +13,10 @@ export function Layout() {
     <>
       {/*
         Stays at the top of the window while the page scrolls. Opaque, and
-        above the page, whose list rows are positioned. Its height, h-14 and
-        the border, is the window's scroll padding in index.css: keep in step.
+        above the page, whose list rows are positioned. Its height, the h-14
+        of its first row and the border, with the h-10 of the watchlist's
+        strip while the strip shows, is the window's scroll padding in
+        index.css: keep in step.
       */}
       <header className="sticky top-0 z-10 border-b bg-background">
         <div
@@ -38,6 +41,13 @@ export function Layout() {
             <ConnectionIndicator />
             <ThemeToggle />
           </div>
+        </div>
+        {/*
+          The watchlist's strip, while the watchlist holds tickers: the page
+          moves down when it comes and up when it goes.
+        */}
+        <div className={column}>
+          <Watchlist />
         </div>
       </header>
       <main className={`${column} py-6`}>

@@ -1,11 +1,18 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { createMemoryRouter } from 'react-router';
 import { RouterProvider } from 'react-router/dom';
 import type { Manager } from 'socket.io-client';
-import { afterEach, beforeEach, expect, test, vi } from 'vitest';
+import {
+  afterEach,
+  beforeEach,
+  expect,
+  onTestFinished,
+  test,
+  vi,
+} from 'vitest';
 
-import { answer, stubFetch } from '@/test/fetch';
+import { answer, pendingRequest, stubFetch } from '@/test/fetch';
 import { fakeAsset } from '@/test/fixtures';
 
 import { routes } from './routes';
@@ -112,6 +119,68 @@ test('an unknown address shows "Page not found" with a link to the asset list', 
   main.getByRole('heading', { level: 1, name: 'Page not found' });
   const link = main.getByRole('link', { name: 'Go to the asset list' });
   expect(link.getAttribute('href')).toBe('/');
+});
+
+test("the asset page's star, once the asset is known, adds the asset to the watchlist and removes it, and the list's row and the strip follow, the strip there only while the watchlist holds tickers; there is no star while the asset loads or for an unknown ticker", async () => {
+  // jsdom lays nothing out: the watchlist's scroll element gets a width,
+  // without which its virtualiser shows no item. Restored on its own: the
+  // spy on the socket above must outlive the test.
+  const width = vi
+    .spyOn(Element.prototype, 'clientWidth', 'get')
+    .mockReturnValue(1_000);
+  onTestFinished(() => {
+    width.mockRestore();
+  });
+  const { request, respond } = pendingRequest();
+  const fetchMock = stubFetch(request);
+  const router = renderAt('/assets/AAPL');
+  const main = within(screen.getByRole('main'));
+  const queryWatchlist = () =>
+    screen.queryByRole('navigation', { name: 'Watchlist' });
+
+  main.getByRole('heading', { level: 1, name: 'AAPL' });
+  expect(main.queryByRole('button', { name: 'Favorite AAPL' })).toBeNull();
+
+  respond(Response.json({ assets: [fakeAsset('AAPL')] }));
+  // The refetches from now on get answers of their own: a body is read once.
+  fetchMock.mockImplementation(answer({ assets: [fakeAsset('AAPL')] }));
+  const star = await main.findByRole('button', { name: 'Favorite AAPL' });
+  expect(star.getAttribute('aria-pressed')).toBe('false');
+  expect(queryWatchlist()).toBeNull();
+
+  fireEvent.click(star);
+  expect(star.getAttribute('aria-pressed')).toBe('true');
+  const watchlist = within(
+    screen.getByRole('navigation', { name: 'Watchlist' }),
+  );
+  expect(watchlist.getByRole('link').getAttribute('href')).toBe('/assets/AAPL');
+
+  await act(() => router.navigate('/'));
+  const row = await main.findByRole('listitem');
+  expect(
+    within(row)
+      .getByRole('button', { name: 'Favorite AAPL' })
+      .getAttribute('aria-pressed'),
+  ).toBe('true');
+
+  await act(() => router.navigate(-1));
+  const pageStar = main.getByRole('button', { name: 'Favorite AAPL' });
+  expect(pageStar.getAttribute('aria-pressed')).toBe('true');
+  fireEvent.click(pageStar);
+  expect(pageStar.getAttribute('aria-pressed')).toBe('false');
+  expect(queryWatchlist()).toBeNull();
+
+  await act(() => router.navigate('/'));
+  expect(
+    within(await main.findByRole('listitem'))
+      .getByRole('button', { name: 'Favorite AAPL' })
+      .getAttribute('aria-pressed'),
+  ).toBe('false');
+
+  // The answer holds AAPL only.
+  await act(() => router.navigate('/assets/NOPE'));
+  await main.findByRole('heading', { level: 1, name: 'Page not found' });
+  expect(main.queryByRole('button')).toBeNull();
 });
 
 test("the app's name in the header leads from the detail page to the asset list", async () => {

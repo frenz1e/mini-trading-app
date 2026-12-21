@@ -327,7 +327,7 @@ regardless of code size or number of callers.
   feature, as `price-chart` takes the history from `price-history` and the
   ticks from `live-price`.
 - `entities/` — one slice per domain concept, named in the singular
-  (`asset`, `live-price`, `price-history`). It contains the data,
+  (`asset`, `live-price`, `price-history`, `favorite`). It contains the data,
   operations, domain rules and UI independent of a particular screen.
   Entities know nothing of each other. A concept is an entity of its own
   when it has its own address, contract, cache and rules, as the price
@@ -337,10 +337,15 @@ regardless of code size or number of callers.
   independent of the domain. The import `shared` refers to the workspace
   package with the API contract. `@/shared` refers to frontend code.
 
-For the [planned watchlist](ROADMAP.md#9--watchlist), `entities/watchlist`
-stores the tickers and implements membership checks, updates and persistence.
-`features/toggle-watchlist` renders the button and handles clicks. Each page
-determines the button's position.
+The favourites take three slices. `entities/favorite` owns the starred
+tickers: their order, starring, the saved value and its sync between tabs.
+`features/toggle-favorite` is the star, which each page places.
+`features/watchlist` is the strip of starred assets with their live prices,
+where `favorite`, `asset` and `live-price` meet; the layout places it under
+the header. Starring an asset and following the starred ones are two
+capabilities over one state, and features do not import each other, so the
+state is an entity. `app/` holds no product UI of its own; it only places
+the features.
 
 ### Files and state
 
@@ -404,12 +409,18 @@ determines the button's position.
   layout, so the header stays.
 - Virtualise the list on the window so React Router can restore its
   scroll position. Render `ScrollRestoration` after the page because the
-  virtualiser also writes the scroll position when it attaches.
+  virtualiser also writes the scroll position when it attaches. The list
+  measures where it starts in the document before its first paint and again
+  whenever the content above it changes height, such as the header when the
+  watchlist's strip appears or goes; it knows nothing about what moved it.
 - Keep the sticky header in the page flow. Match the window scroll padding
   in `index.css` to the header height in `layout.tsx` (including its border)
-  so keyboard focus stays visible.
-- Both pages share one `GET /api/assets` query. Keep it cached for the
-  browser page's lifetime. Back restores scroll only once, so even after
+  so keyboard focus stays visible. The header has two heights, with the
+  watchlist's strip and without it; the scroll padding follows through
+  `:has()` on the strip, with no script.
+- Both pages and the layout's watchlist share one `GET /api/assets` query,
+  so every screen requests it. Keep it cached for the browser page's
+  lifetime. Back restores scroll only once, so even after
   a long absence the list must render at full height immediately.
 - The full list lets the detail page render from cache and treat a missing
   ticker as unknown. This avoids a second query and 404 handling for the
@@ -426,7 +437,8 @@ determines the button's position.
 - Text meets WCAG AA on every surface it is shown on, in both themes, and every
   colour lies inside sRGB, so the contrast does not depend on how a browser maps
   a wider colour to the screen.
-- List prices use colour alone for direction (`up` or `down`). An arrow
+- Prices in the list and the watchlist use colour alone for direction
+  (`up` or `down`), through the live-price entity's one price component. An arrow
   would flicker several times a second. Users who cannot distinguish the
   colours lose this cue. The larger detail price stays in the text colour
   to avoid distracting flashes.
@@ -479,6 +491,9 @@ determines the button's position.
   to price cells in the window and overscan. Fixed 56 px rows avoid
   measuring each row. Eight extra rows on either side usually receive a
   fresh tick before scrolling into view. A fast fling can outrun them.
+  The watchlist in the header is virtualised the same way, sideways on its
+  own scroll, with chips of one fixed width: its chips in view and three
+  each way hold their tickers, on every screen.
 - Track each holder separately so repeated cleanup cannot release another
   consumer's ticker. A microtask reconciles held and subscribed tickers
   after React effects, even in hidden tabs. Send only the difference,
@@ -536,6 +551,29 @@ determines the button's position.
   Query's structural sharing on refresh. The chart updates just the last
   point when its time and all prior candles are unchanged. A shifted window
   or a change to earlier candles requires a full redraw.
+
+## Frontend: favourites
+
+- The favourites are the tickers the user starred, in the order starred.
+  In the `favorite` entity a Zustand store with `persist` keeps them in
+  localStorage under `favorites`, in persist's own format. localStorage
+  answers synchronously, so the stars are right on the first render.
+- The store stays inside the entity. Other slices read it through
+  `useIsFavorite` and `useFavoriteSymbols` and change it through
+  `toggleFavorite`.
+- A saved value counts only when its `symbols` is a list of strings;
+  duplicates are dropped. Anything else, nothing saved included, gives no
+  favourites, as the theme ignores a value it does not know.
+- When reading localStorage throws, persist keeps the favourites in memory
+  until the page closes and logs a warning on every change. A write that
+  fails, a full storage or a `localStorage` that is `null` as in Firefox with
+  storage switched off, throws from the click; the star still works in
+  memory. No wrapper of our own around localStorage: both cases are out of
+  reach in practice.
+- Each tab writes its whole list, so the store loads again on the `storage`
+  event for its key, or for a clear of the whole storage, which has no key.
+  Without it two tabs would overwrite each other's stars.
+- A starred ticker the market does not have stays saved and is not shown.
 
 ## Backend: the domain apart from the transport
 

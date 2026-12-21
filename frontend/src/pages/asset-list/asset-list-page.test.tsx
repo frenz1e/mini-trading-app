@@ -16,9 +16,10 @@ afterEach(() => {
 
 const apple = fakeAsset('AAPL', { name: 'Apple Inc.', price: 190 });
 
-// The placeholder rows, hidden from assistive technology, or none.
+// The placeholder rows, in the block hidden from assistive technology, or
+// none. The rows' star icons are hidden too, and are not placeholders.
 function placeholders() {
-  return document.querySelector('[aria-hidden="true"]')?.children ?? [];
+  return document.querySelector('div[aria-hidden="true"]')?.children ?? [];
 }
 
 function loadingStatus() {
@@ -57,6 +58,28 @@ test("the rows show the ticker, the name and the formatted price of each asset, 
   fireEvent.click(link);
   await screen.findByRole('heading', { level: 1, name: 'BRK.B' });
   screen.getByText('Berkshire Hathaway Inc.');
+});
+
+test("a row's star adds the asset to the watchlist and removes it, pressed accordingly, and its click does not open the asset", async () => {
+  stubFetch(answer({ assets: [apple, fakeAsset('MSFT')] }));
+  const router = renderAssetListPage();
+  const rows = await screen.findAllByRole('listitem');
+  const star = within(rows[0]).getByRole('button', { name: 'Favorite AAPL' });
+  const otherStar = within(rows[1]).getByRole('button', {
+    name: 'Favorite MSFT',
+  });
+  expect(star.getAttribute('aria-pressed')).toBe('false');
+
+  fireEvent.click(star);
+  expect(star.getAttribute('aria-pressed')).toBe('true');
+  expect(otherStar.getAttribute('aria-pressed')).toBe('false');
+  // The star is not inside the row's link: the list stays.
+  expect(router.state.location.pathname).toBe('/');
+  screen.getByRole('heading', { level: 1, name: 'Assets' });
+
+  fireEvent.click(star);
+  expect(star.getAttribute('aria-pressed')).toBe('false');
+  expect(router.state.location.pathname).toBe('/');
 });
 
 test('Back from a page that does not read the list, after more than 5 minutes there, shows the rows from the cache, without the placeholders', async () => {
