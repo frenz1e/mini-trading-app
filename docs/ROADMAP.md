@@ -216,9 +216,7 @@ Done when:
 
 Done when:
 
-- The README explains how to run the app, the decisions and trade-offs, what
-  comes next.
-- The checks run automatically on every push.
+- The README explains how to run the app and the decisions and trade-offs.
 - A clean clone installs, starts and passes all checks.
 
 ## Working order
