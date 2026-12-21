@@ -32,7 +32,7 @@ test('the strip shows the starred assets in the order they were starred, each wi
     answer({
       assets: [
         fakeAsset('AAPL', { price: 190 }),
-        fakeAsset('MSFT', { price: 338.12 }),
+        fakeAsset('BRK.B', { price: 338.12 }),
         fakeAsset('NVDA', { price: 1106 }),
       ],
     }),
@@ -41,7 +41,7 @@ test('the strip shows the starred assets in the order they were starred, each wi
 
   // Not in the answer's order.
   act(() => {
-    for (const symbol of ['NVDA', 'AAPL', 'MSFT']) {
+    for (const symbol of ['NVDA', 'AAPL', 'BRK.B']) {
       toggleFavorite(symbol);
     }
   });
@@ -51,7 +51,7 @@ test('the strip shows the starred assets in the order they were starred, each wi
   const expected = [
     ['NVDA', '$1,106.00'],
     ['AAPL', '$190.00'],
-    ['MSFT', '$338.12'],
+    ['BRK.B', '$338.12'],
   ];
   expect(items).toHaveLength(expected.length);
   expected.forEach(([symbol, price], index) => {
@@ -69,12 +69,12 @@ const assets = Array.from({ length: count }, (_, index) =>
   fakeAsset(`T${String(index).padStart(4, '0')}`),
 );
 
-// Every item is 160 px wide, and the strip's view STRIP_WIDTH.
-const itemWidth = 160;
-const overscan = 3;
+// Every item is 128 px wide, and the strip's view STRIP_WIDTH.
+const itemWidth = 128;
+const overscan = 4;
 
 // The indexes of the items that should be rendered with the strip scrolled
-// to `scrollLeft`: those in view, and 3 more each way.
+// to `scrollLeft`: those in view, and 4 more each way.
 function expectedItems(scrollLeft: number): number[] {
   const firstShown = Math.floor(scrollLeft / itemWidth);
   const lastShown = Math.ceil((scrollLeft + STRIP_WIDTH) / itemWidth) - 1;
@@ -121,13 +121,13 @@ test('with 1,000 tickers starred, only the items in view and the overscan are re
   const list = await within(getWatchlist()).findByRole('list');
   expect(list.style.width).toBe(`${String(count * itemWidth)}px`);
 
-  // The 6 items in view and 3 after them.
-  expect(expectedItems(0)).toHaveLength(9);
+  // The 6 items in view and 4 after them.
+  expect(expectedItems(0)).toHaveLength(10);
   expectRendered(expectedItems(0), held);
 
-  // Item 501 at the start: the 6 in view and 3 each way.
+  // Item 501 at the start: the 6 in view and 4 each way.
   scrollStripTo(500 * itemWidth);
-  expect(expectedItems(500 * itemWidth)).toHaveLength(12);
+  expect(expectedItems(500 * itemWidth)).toHaveLength(14);
   expectRendered(expectedItems(500 * itemWidth), held);
 
   // The end of the strip: the last item is rendered.

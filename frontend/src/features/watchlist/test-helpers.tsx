@@ -9,7 +9,7 @@ import { vi } from 'vitest';
 import { Watchlist } from './components/watchlist';
 
 // The width of the strip's view in the tests, in px: six items.
-export const STRIP_WIDTH = 960;
+export const STRIP_WIDTH = 768;
 
 // The watchlist at any address, with a query client of its own that does
 // not retry. `children` render next to it, inside the same client and

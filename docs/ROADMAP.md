@@ -201,6 +201,8 @@ Done when:
 
 A pass over the finished screens.
 
+Details: [stages/10-polish.md](stages/10-polish.md)
+
 Depends on: Price chart, Watchlist.
 
 Not in this ticket: new features; the look itself (Visual base).

@@ -14,7 +14,7 @@ export function Layout() {
       {/*
         Stays at the top of the window while the page scrolls. Opaque, and
         above the page, whose list rows are positioned. Its height, the h-14
-        of its first row and the border, with the h-10 of the watchlist's
+        of its first row and the border, with the h-8 of the watchlist's
         strip while the strip shows, is the window's scroll padding in
         index.css: keep in step.
       */}
@@ -35,7 +35,12 @@ export function Layout() {
                 className="stroke-primary-foreground"
               />
             </svg>
-            Mini Trading App
+            {/*
+              Below sm the mark stands alone, so "Reconnecting…" fits next
+              to it on one line. The link keeps its name for assistive
+              technology at every width.
+            */}
+            <span className="sr-only sm:not-sr-only">Mini Trading App</span>
           </Link>
           <div className="flex items-center gap-2">
             <ConnectionIndicator />

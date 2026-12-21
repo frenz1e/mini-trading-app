@@ -7,11 +7,11 @@ import { WatchlistItem } from './watchlist-item';
 // Every item's width in px: the virtualiser counts in px, and one width
 // leaves nothing to measure. Room for a five-letter ticker next to a price
 // such as $1,106.00; a longer ticker is cut.
-const ITEM_WIDTH = 160;
+const ITEM_WIDTH = 128;
 
 // The items rendered, and so holding their tickers, on either side of the
-// view: 3 items, 480 px, about as far ahead as the asset list's 8 rows.
-const OVERSCAN = 3;
+// view: 4 items, 512 px, about as far ahead as the asset list's 8 rows.
+const OVERSCAN = 4;
 
 // The watchlist's items, virtualised on the strip's own sideways scroll:
 // only the items in view and the overscan are rendered. Nothing scrolls it

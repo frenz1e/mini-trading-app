@@ -1,6 +1,6 @@
 import { useAssets } from '@/entities/asset';
+import { ErrorBlock } from '@/shared/ui/error-block';
 
-import { AssetListError } from './asset-list-error';
 import { AssetListPlaceholder } from './asset-list-placeholder';
 import { AssetListRows } from './asset-list-rows';
 
@@ -32,7 +32,10 @@ export function AssetList() {
         <p className="text-muted-foreground">No assets.</p>
       )}
       {failed && (
-        <AssetListError
+        // One text for every error: no answer, any code, a body that fails
+        // its schema.
+        <ErrorBlock
+          message="Couldn't load the assets."
           onRetry={() => {
             void refetch();
           }}

@@ -270,7 +270,8 @@ does not exist, 400 `INVALID_REQUEST` for a request Fastify rejects, and 500
   theme in `frontend/src/index.css`; `pnpm check` fails on an unsorted list.
 - shadcn's files in `frontend/src/shared/ui` keep the structure its CLI
   gives them. A lint rule they break is turned off for that folder alone,
-  with the reason in `eslint.config.js`.
+  with the reason in `eslint.config.js`. Our own components live there too
+  and are not named after a shadcn component: its CLI would write over them.
 
 ## Frontend: simplified Feature-Sliced Design
 
@@ -299,6 +300,14 @@ holds the decisions made by those rules.
   waits for ticks and takes them in, so its cache policy and loading exist
   for that feature alone, and the entity exports only the request and its
   rules.
+- The address of an asset's detail is a rule of the `asset` entity: the
+  list's rows and the watchlist's chips link through it. The route in `app`
+  must match it.
+- A failed load and a bar that stands for loading content look the same on
+  every screen: each is one component in `shared/ui`, and a screen gives
+  only its message or the bar's size. Rejected there: the page's heading and
+  the loading status, one element each, where a component would hide
+  nothing.
 
 ## Frontend: addresses
 
@@ -332,6 +341,10 @@ holds the decisions made by those rules.
   included, so keyboard focus stays visible. The header has two heights,
   with the watchlist's strip and without it; the padding follows through
   `:has()` on the strip, with no script.
+- Below 640 px the header shows the app's mark without its name, so the
+  connection's indicator fits next to it on one line. The link keeps its
+  name for assistive technology. Rejected: an indicator without its text,
+  which hides the one thing it tells.
 - Both pages and the watchlist share one `GET /api/assets` query, cached for
   the browser page's lifetime. Why: Back restores scroll only once, so the
   list must render at full height at once, however long the user was away.
@@ -453,6 +466,10 @@ holds the decisions made by those rules.
   reuses an unfinished first load. An invalid history stays visible and
   takes no ticks. The shown period loads again once ticks resume, the
   others when opened.
+- A refresh that fails shows on the chart alone, with "Try again": its line
+  has stopped, and nothing else tells the user. The list and the asset's
+  page keep their answer and say nothing, because live ticks replace its
+  prices.
 - A pending history request buffers the ticks to lay over its answer, up to
   a limit of over a minute at the simulator's peak rate. Past the limit the
   feature aborts the request and the query's retries fetch a new snapshot.
@@ -481,6 +498,11 @@ holds the decisions made by those rules.
   event for its key, or for a clear of the whole storage, which has no key.
   Without it two tabs would overwrite each other's stars.
 - A starred ticker the market does not have stays saved and is not shown.
+- The watchlist's strip shows no loading or error of its own: while the
+  list's answer loads or after it fails, it has no chips. The page shows
+  both, and its "Try again" is the same query. The strip is one size at
+  every width: its chips have a width in px for the virtualiser, which a
+  size per screen would have to follow.
 
 ## Backend: the domain apart from the transport
 
