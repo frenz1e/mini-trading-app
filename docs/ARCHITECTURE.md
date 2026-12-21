@@ -316,19 +316,23 @@ regardless of code size or number of callers.
 - `app/` — startup, providers, routes and layout.
 - `pages/` — one slice per screen, named after the screen (`asset-list`).
   Pages read route parameters and entity data, combine features and handle
-  screen-specific UI such as loading states and retries.
-- `features/` — one slice per user capability. Switching the theme
-  (`toggle-theme`) takes a single button. Viewing price history
+  screen-specific UI such as the loading states and retries of the screen's
+  own data.
+- `features/` — one slice per user capability, named after it. Switching
+  the theme (`toggle-theme`) takes a single button. Viewing price history
   (`price-chart`) includes selecting a period, loading the series, keeping
   it live, handling retries, drawing the chart and showing the change.
   These parts change together and stay in one feature. A feature is where
-  entities meet: `price-chart` takes the history from `price-history` and
-  the ticks from `live-price`.
+  entities meet: a capability that needs two entities joins them in its
+  feature, as `price-chart` takes the history from `price-history` and the
+  ticks from `live-price`.
 - `entities/` — one slice per domain concept, named in the singular
   (`asset`, `live-price`, `price-history`). It contains the data,
   operations, domain rules and UI independent of a particular screen.
-  Entities know nothing of each other. The price history is one of its own:
-  it has its own address, contract, cache and rules.
+  Entities know nothing of each other. A concept is an entity of its own
+  when it has its own address, contract, cache and rules, as the price
+  history has next to the live price; otherwise it stays in the entity it
+  belongs to.
 - `shared/` — UI components, browser settings, formatting and HTTP utilities
   independent of the domain. The import `shared` refers to the workspace
   package with the API contract. `@/shared` refers to frontend code.
@@ -349,11 +353,11 @@ determines the button's position.
   Pass the endpoint, schema and abort signal to the shared HTTP client.
   Reserve `get*` for synchronous reads.
 - Query hooks in `hooks/use-*.ts` define query keys and cache policy.
-  TanStack Query caches HTTP responses. The asset entity exports `useAssets`
-  for both screens. The price-history entity exports the history's request
-  and its rules; the price-chart feature keeps the history's query hook,
-  since its cache policy and its loading exist for the live updates, and
-  exports `PriceChart`.
+  TanStack Query caches HTTP responses. A query hook lives in the entity
+  that owns the data, as `useAssets` serves both screens. When its cache
+  policy and loading exist for one feature, the feature keeps the hook and
+  the entity exports only the request and its rules: the price history's
+  query waits for ticks and takes them in, so it lives in `price-chart`.
 - Domain stores and their factories go in the entity's `store.ts`. Queries,
   stores and selectors return data and statuses. Components handle local
   UI state, text, formatting and styles.
