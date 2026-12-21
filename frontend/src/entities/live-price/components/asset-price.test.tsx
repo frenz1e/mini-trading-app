@@ -4,7 +4,7 @@ import { afterEach, expect, test } from 'vitest';
 
 import { fakeAsset } from '@/test/fixtures';
 
-import { livePrices } from '../socket';
+import { livePrices } from '../instance';
 import { AssetPrice } from './asset-price';
 
 // The price reads the app's instance, which never connects in tests: a test

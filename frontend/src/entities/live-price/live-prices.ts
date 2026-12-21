@@ -19,9 +19,8 @@ interface Holder {
 
 /**
  * The live prices over one socket: the connection's status, the latest price
- * of each ticker, and the subscriptions the screens hold. The scope and the
- * decisions: docs/stages/06-live-prices.md; the listeners and the wait for
- * ticks: docs/stages/08.2-price-chart.md.
+ * of each ticker, and the subscriptions the screens hold. Its rules:
+ * docs/ARCHITECTURE.md, "Frontend: live prices" and "Subscriptions".
  */
 export function createLivePrices(socket: LivePricesSocket): LivePrices {
   const store = createLivePricesStore();

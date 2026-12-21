@@ -10,7 +10,7 @@ import tseslint from 'typescript-eslint';
  * @typedef {{ regex: string, message: string }} ImportPattern
  */
 
-// Import boundaries, from docs/ARCHITECTURE.md. `no-restricted-imports`
+// Import boundaries, from AGENTS.md, "Imports". `no-restricted-imports`
 // checks the import path as written, not the file it resolves to.
 //
 // An import leaves its folder either through the `@/` alias or by climbing

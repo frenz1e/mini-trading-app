@@ -6,7 +6,7 @@ import { afterEach, expect, test, vi } from 'vitest';
 import { fakeAsset } from '@/test/fixtures';
 import { spyOnHolds } from '@/test/held-tickers';
 
-import { AssetList } from './asset-list';
+import { AssetListRows } from './asset-list-rows';
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -98,7 +98,7 @@ function expectRendered(indexes: number[], held: () => string[]) {
 test('with 1,000 assets, only the rows of the window and the overscan are rendered and hold their tickers, the list states its size and each row its position, and scrolling changes the tickers held', () => {
   const held = spyOnHolds();
   const router = createMemoryRouter([
-    { path: '/', element: <AssetList assets={assets} /> },
+    { path: '/', element: <AssetListRows assets={assets} /> },
   ]);
   render(<RouterProvider router={router} />);
 
@@ -130,7 +130,7 @@ test('when the content above the list changes height after it mounts, the list m
   const held = spyOnHolds();
   const resized = stubResizeObserver();
   const router = createMemoryRouter([
-    { path: '/', element: <AssetList assets={assets} /> },
+    { path: '/', element: <AssetListRows assets={assets} /> },
   ]);
   render(<RouterProvider router={router} />);
   const list = screen.getByRole('list');

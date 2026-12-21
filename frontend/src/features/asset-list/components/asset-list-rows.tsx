@@ -8,14 +8,13 @@ import { AssetRow } from './asset-row';
 // The rows rendered, and so holding their tickers, above and below the
 // window: 8 rows of 56 px, 448 px each way. At a normal scroll a row's
 // latest tick arrives before the row is seen; on a fast fling a row may show
-// an older price for a moment. docs/stages/07-asset-list.md, "An overscan of
-// 8 rows".
+// an older price for a moment.
 const OVERSCAN = 8;
 
-// The list, virtualised on the window: only the rows in the window and the
-// overscan are rendered, and the page scrolls, not the list, so the header
-// and the scroll restoration stay as they are.
-export function AssetList({ assets }: { assets: Asset[] }) {
+// The list's rows, virtualised on the window: only the rows in the window
+// and the overscan are rendered, and the page scrolls, not the list, so the
+// header and the scroll restoration stay as they are.
+export function AssetListRows({ assets }: { assets: Asset[] }) {
   const listRef = useRef<HTMLUListElement>(null);
   // Where the list starts in the document: the virtualiser reads the
   // window's scroll, which counts from the top of the page. Measured before

@@ -3,7 +3,7 @@ import { afterEach, expect, test, vi } from 'vitest';
 
 import { stubFetch } from '@/test/fetch';
 
-import { ApiError, requestApi } from './client';
+import { ApiError, requestApi } from './http-client';
 
 afterEach(() => {
   vi.unstubAllGlobals();

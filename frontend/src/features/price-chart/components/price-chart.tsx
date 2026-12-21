@@ -15,7 +15,8 @@ import { PriceChartPlaceholder } from './price-chart-placeholder';
 
 // The asset's history over the selected period: the change over it, under
 // the price, the periods, and the chart. The period lives here, not in the
-// address, and starts at 1D. docs/stages/08.2-price-chart.md.
+// address, and starts at 1D. docs/ARCHITECTURE.md, "Frontend: price
+// history".
 export function PriceChart({ asset }: { asset: Asset }) {
   const [period, setPeriod] = useState<Period>('1D');
   const {

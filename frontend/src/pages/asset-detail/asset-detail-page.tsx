@@ -2,9 +2,9 @@ import { useParams } from 'react-router';
 import type { Asset } from 'shared';
 
 import { useAssets } from '@/entities/asset';
+import { FavoriteToggle } from '@/entities/favorite';
 import { useCurrentPrice } from '@/entities/live-price';
 import { PriceChart } from '@/features/price-chart';
-import { FavoriteToggle } from '@/features/toggle-favorite';
 import { NotFoundPage } from '@/pages/not-found-page';
 import { formatPrice } from '@/shared/lib/format-price';
 import { Button } from '@/shared/ui/button';
@@ -21,8 +21,8 @@ export function AssetDetailPage() {
   // renders this page.
   const { symbol } = useParams<'symbol'>();
   // The list's own query: from the list the answer is already in the cache,
-  // and the asset shows at once. docs/stages/08.1-asset-page.md, "The asset
-  // comes from the list's answer".
+  // and the asset shows at once. docs/ARCHITECTURE.md, "Frontend:
+  // addresses".
   const { data: assets, isError, refetch } = useAssets();
   // Matched exactly, as the contract matches tickers: aapl is not AAPL.
   const asset = assets?.find((candidate) => candidate.symbol === symbol);
@@ -91,10 +91,9 @@ export function AssetDetailPage() {
 }
 
 // The asset's current price, in the text colour: a large price turning red
-// and green several times a second is loud. docs/stages/08.1-asset-page.md,
-// "The price in the text colour". A component of its own, so that it holds
-// the ticker while mounted and a tick re-renders the price alone, not the
-// page. On one line: the formatted price does not wrap.
+// and green several times a second is loud. A component of its own, so that
+// it holds the ticker while mounted and a tick re-renders the price alone,
+// not the page. On one line: the formatted price does not wrap.
 function Price({ asset }: { asset: Asset }) {
   const { price } = useCurrentPrice(asset);
 

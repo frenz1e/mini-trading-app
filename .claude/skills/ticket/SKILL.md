@@ -1,6 +1,6 @@
 ---
 name: ticket
-description: Work on a ticket described in the prompt. Analyzes the task, explains the problem in plain words and proposes solution options. After the user picks one — a separate worktree with its own branch → a stage document when the ticket is a roadmap stage → implementation by an Opus agent (xhigh) → review by a separate agent → checks → browser check by a Sonnet agent when possible → report. After approval — commit, push and PR (without origin — commit only). Use on "/ticket" or when the user asks to take, do or implement a ticket or task described in the message.
+description: Work on a ticket described in the prompt. Analyzes the task, explains the problem in plain words and proposes solution options. After the user picks one — a separate worktree with its own branch → the plan written down, as a stage document when the ticket is a roadmap stage → the user's go → implementation by an Opus agent (xhigh) → checks → review and an architecture check by separate agents → fixes → browser check by a Sonnet agent when possible → report. After approval — commit, push and PR (without origin — commit only). Use on "/ticket" or when the user asks to take, do or implement a ticket or task described in the message.
 ---
 
 # Ticket → worktree → PR
@@ -12,18 +12,19 @@ ticket too. No description — ask what needs to be done.
 Talk to the user in the language they write in. Code, comments, commits and PRs
 follow `AGENTS.md`.
 
-Work always happens in a separate worktree on its own branch. Don't touch the main
-copy: the user may be working in it.
+Work happens in a separate worktree on its own branch, unless the user explicitly
+says to work somewhere else. Don't touch the main copy: the user may be working in
+it.
 
 ## Role of the main session — tech lead
 
 The main session leads the work instead of doing it. Its job is to analyze the
-ticket and plan the logic and architecture (§1), write the plan down in the stage
-document when the ticket is a roadmap stage (§2a), write briefs for agents, check
-their reports and decide what to do with findings. Only the implementation agent
-writes code (§3); only the check agent tests in the browser (§4a). The main session
-keeps git (worktree, commit, PR), starting the app from the worktree for the check,
-and the report to the user.
+ticket and plan the logic and architecture (§1), write the plan down (§2a), write
+briefs for agents, check their reports and decide what to do with findings. Only the
+implementation agent writes code and runs the checks (§3); the review and the
+architecture check only read (§4); only the check agent tests in the browser
+(§4a). The main session keeps git (worktree, commit, PR), starting the app from the
+worktree for the check, and the report to the user.
 
 **The plan doesn't fit the code — report it, don't work around it.** A rule for
 every agent. If the chosen option or the architecture from §1 doesn't work (a
@@ -42,11 +43,13 @@ On such a report the main session fixes the plan — and the stage document, if 
 is one — and gives a new brief. If what the user chose has to change — that's a
 blocker.
 
-The cycle has two stops, both mandatory:
+The cycle has three stops, all mandatory:
 
 1. **Choosing the option** (or a "yes" if there is only one). Until the user
    answers, change nothing and write nothing.
-2. **Approving the result.** Until the user says so — no commits, pushes or PRs.
+2. **The go for implementation**, after the plan is written down (§2a). Choosing
+   the option is not the go: no agent starts until the user says so.
+3. **Approving the result.** Until the user says so — no commits, pushes or PRs.
 
 Between the stops, work proceeds without questions. The exception is real blockers:
 the ticket is unclear, a new dependency or an env-file change is needed, checks fail
@@ -96,8 +99,9 @@ frame; changing the frame is the user's decision.
 
 ### Common to both types
 
-- read `docs/PRODUCT.md` and `docs/ARCHITECTURE.md` (`AGENTS.md`, "Project Docs"):
-  what the app should do and the rules the code doesn't show;
+- read `docs/PRODUCT.md` and the sections of `docs/ARCHITECTURE.md` that the table
+  in `AGENTS.md`, "Project Docs", names for the ticket's area: what the app should
+  do and the rules the code doesn't show;
 - find the code for the ticket and walk the whole execution path — through the
   frontend and the backend if the ticket touches both;
 - check that the ticket is **still relevant** on the current code: it may already be
@@ -140,15 +144,17 @@ build on. Then design four parts:
    schema and migrations; API: endpoints, requests, responses, errors; types shared
    between the frontend and the backend; access rights.
 2. **Modules and files** — where the code lives on the frontend and the backend, what
-   is reused, which new files and why; layout per `AGENTS.md`.
+   is reused, which new files and why. On the frontend — the layer and the slice of
+   each new file, decided by what the code is for under the project's architecture
+   rules, not by which imports the linter lets through.
 3. **Behavior and states** — the scenario step by step; screen states (empty,
    loading, error); edge cases: empty and large data, network and server errors,
    permissions and roles.
 4. **Breakdown into steps** — implementation order; for a large feature — what goes
    into a separate PR or ticket.
 
-Design exactly for the ticket: no mechanisms "for the future" and no abstractions
-that `AGENTS.md` forbids. A part where nothing changes gets one line: "unchanged".
+Design exactly for the ticket: no mechanisms "for the future". A part where nothing
+changes gets one line: "unchanged".
 
 ### Options
 
@@ -193,7 +199,9 @@ again — that's normal. Answer questions until a decision is made.
 
 ## 2 · Worktree with a branch
 
-Right after the option is chosen. Slug — Latin letters, 2–4 words from the ticket;
+Right after the option is chosen. If the user said to work somewhere else, skip
+this section: that place is the working folder wherever the text below says
+"worktree". Slug — Latin letters, 2–4 words from the ticket;
 `fix/` for a bug, `feat/` for new behavior. The base comes from §0: `origin/main`,
 `main` or another branch. Commands run from the root of the main copy.
 
@@ -224,32 +232,35 @@ output is empty: otherwise extra files end up in the commit.
 The env files are shared with the main copy. So a ticket that needs an env-file
 change is a blocker: ask, don't edit.
 
-## 2a · Stage document — roadmap stages only
+## 2a · The plan written down → STOP
 
-The roadmap keeps a short section per stage; the details of a stage go into its
-stage document. Bugs and tickets that aren't roadmap stages get no document: the
-commit body is enough.
+Right after the worktree is ready, the main session writes the plan down and stops
+for the go.
 
-Right after the worktree is ready, the main session writes
-`docs/stages/<NN>-<slug>.md` in the worktree: `<NN>` is the stage's number from the
-roadmap, two digits, `<slug>` its name in Latin letters (`07-asset-list.md`). In the
-stage's section of the roadmap it adds one line,
-`Details: [stages/07-asset-list.md](stages/07-asset-list.md)`, and changes nothing
-else there: if "Done when" or the stage's boundaries turn out to be wrong, that
-goes to the user in the report (§5).
+**Roadmap stage — the stage document.** The roadmap keeps a short section per
+stage; the details go into `docs/stages/<NN>-<slug>.md` in the worktree: `<NN>` is
+the stage's number from the roadmap, two digits, `<slug>` its name in Latin letters
+(`07-asset-list.md`). A stage split into several tickets keeps its number, and its
+parts are numbered under it (`08.1-asset-page.md`, `08.2-price-chart.md`); later
+stages are not renumbered. In the stage's section of the roadmap the main session
+adds one line, `Details: [stages/07-asset-list.md](stages/07-asset-list.md)`, and
+changes nothing else there: if "Done when" or the stage's boundaries turn out to be
+wrong, that goes to the user in the report (§5).
 
-The document is the stage's roadmap section expanded for the chosen option:
+The document is short: the important points and the implementation decisions that
+were made explicitly, nothing else.
 
 - **Scope** — the behavior step by step, screen states, edge cases;
 - **Not in this stage** — and which stage covers it, if any;
 - **Decisions** — the chosen option and why; data and contract; where the code
-  lives, at the level of modules; rejected options — one line each, with the
-  reason;
+  lives, by module, and on the frontend by layer and slice; rejected options — one
+  line each, with the reason. A decision takes 2–3 lines;
 - **How to verify** — the examples from §1: the tests and the browser check follow
   them.
 
-Only the current state: when a decision changes, rewrite it in place — no history
-of changes, no log of the work. No retelling of the code: file lists and function
+No estimates, no tables of numbers, no repeats of `docs/ARCHITECTURE.md`. Only the
+current state: when a decision changes, rewrite it in place — no history of
+changes, no log of the work. No retelling of the code: file lists and function
 names go into the briefs as key files, not here.
 
 A decision that outlives the stage — a change to the contract, the data flow or the
@@ -258,10 +269,16 @@ project structure — goes into `docs/ARCHITECTURE.md` as well, in the same tick
 The agents work from this document: the briefs in §3, §4 and §4a point to it
 instead of retelling the option and the architecture.
 
+**Any other ticket — no document.** The plan is the chosen option: what changes and
+where, in a short message. The commit body records it (§6).
+
+**Stop and wait for the go.** Show the stage document, or the plan, and wait.
+Changes from the user go into it first.
+
 ## 3 · Implementation by an agent
 
-Agent: `Agent`, `subagent_type: general-purpose`, `model: opus`, `effort: xhigh`.
-It starts from scratch, so the brief must be self-contained:
+After the go (§2a). Agent: `Agent`, `subagent_type: general-purpose`,
+`model: opus`, `effort: xhigh`. It starts from scratch, so the brief must be self-contained:
 
 - the ticket — the prompt text and the clarifications, verbatim;
 - **the chosen option**. For a roadmap stage — the path to the stage document
@@ -280,29 +297,54 @@ It starts from scratch, so the brief must be self-contained:
   new dependencies or edit env files — if needed, come back with a question; don't
   edit the docs in `docs/` — the main session keeps them; if they don't fit the
   code, that's the rule below;
-- code comments — English only (`AGENTS.md`, "Language"), even when the ticket
-  and the brief are in another language. If you touch a non-English comment block —
-  rewrite the whole block;
+- code comments in English, even when the ticket and the brief are in another
+  language;
 - the rule "The plan doesn't fit the code" from the top of this file — into the
   brief in full, with the list of hacks: the agent doesn't read this file;
-- tests: one test per example from §1. During implementation **don't run** tests or
-  checks: no tests, no type check, no linter, no mutations. All of that runs once,
-  after all implementation and review (§4, "Checks");
-- the agent's report: what changed and why, the list of files, and which docs in
-  `docs/` the change makes outdated.
+- for a frontend change — the layer and the slice of each new file, from §1;
+- tests: one test per example from §1;
+- the order: first finish the whole task, tests included, and run nothing while
+  writing — no tests, no type check, no linter. Then run the checks ("Checks"
+  below). Then fix what they show. This order holds for a bug too: that its test
+  fails without the fix is shown by mutation at the checks, not by a run before the
+  fix;
+- the agent's report: what changed and why, the list of files, the check numbers,
+  and which docs in `docs/` the change makes outdated.
 
 **Multi-step ticket.** Each step of the breakdown (§1) gets a new implementation
 agent with a short brief: the ticket, the chosen option (or the stage document), the
 technical block and the previous step's report. Don't continue a single agent: its
-context grows with every step and is re-read each time. Review can cover several
-steps at once.
+context grows with every step and is re-read each time. Only the last step's agent
+runs the checks, and the review covers all the steps at once.
 
 While the agent works, tell the user in one line what's going on and wait for the
 notification. Don't do the same work in parallel and don't read its output file.
 
-## 4 · Review by an agent
+### Checks — after the implementation, and after every fix
 
-A second agent, `subagent_type: general-purpose`, `model: opus`, `effort: xhigh`.
+When the task is finished, the implementation agent runs, with the project's
+commands (`AGENTS.md`, scripts, README), for each affected part — the frontend and
+the backend:
+
+- the formatter and the linter with autofix on the changed files, the type check,
+  the full test suite. Separate pre-existing errors from ours;
+- "the test fails without the fix" — by mutation, only for the key tests (one per
+  example from §1): revert the fix, confirm the test fails, restore the fix.
+
+On failure the same agent fixes it, rerunning only what failed plus the type check.
+The report is the check numbers.
+
+After the fixes that §4 and §4a bring, the same agent (`SendMessage`) runs the
+checks again: the fix first, then the checks.
+
+## 4 · Review and architecture check by agents
+
+After the checks pass. Two agents that only read, started in one message so they
+run in parallel: `subagent_type: general-purpose`, `model: opus`, `effort: xhigh`
+each. The architecture check runs only when the ticket touched the frontend.
+
+### Review
+
 Brief:
 
 - the ticket; for a roadmap stage — the stage document (§2a); otherwise the chosen
@@ -312,11 +354,9 @@ Brief:
   as in §3: the change is checked against them;
 - the ticket's diff: `git -C <worktree> diff HEAD` and new files from
   `git -C <worktree> status --short` (before the commit, `HEAD` is the base);
-- change nothing: read only. Don't run tests or checks — they come after the review
-  ("Checks" below);
+- change nothing and run nothing: the checks have already run;
 - look for bugs and regressions: all consumers of the changed code, edge cases,
-  compliance with `AGENTS.md` (non-English comments in the diff are a finding too);
-  whether every example from §1 has a test;
+  compliance with `AGENTS.md`; whether every example from §1 has a test;
 - if the change touches both the frontend and the backend — the contract matches on
   both sides (fields, types, error codes), and the frontend handles backend errors;
 - compare the change with the chosen option, and for a feature — with the
@@ -331,9 +371,33 @@ Brief:
   concrete failure scenario, a deviation from the option — with what exactly is
   extra or wrong. Plus at most 2–3 simplifications.
 
-Handling findings:
+### Architecture check — when the frontend changed
 
-- verify each one yourself in the code; the reviewer's report is an opinion, not a
+This agent checks one thing: that the frontend code follows the architecture the
+project chose. The reviewer does not do this for it. Brief:
+
+- the project's frontend architecture rules, to read in full: in `AGENTS.md`, the
+  sections on the frontend's architecture and its file structure, and in
+  `docs/ARCHITECTURE.md`, the section with the decisions on the slices;
+- the ticket's diff and new files, as for the reviewer; for a roadmap stage — where
+  the stage document puts the code;
+- change nothing and run nothing;
+- for every new, moved or changed frontend file:
+  - the layer and the slice — by what the code is for, answered with the rules'
+    own questions. Imports that pass the linter prove nothing: code can import
+    correctly and still sit in the wrong layer;
+  - the slice holds only what its layer may hold;
+  - the imports follow the layers' direction and go through each slice's public
+    API;
+  - the file's place inside the slice;
+- the report contains only verified findings: the file, the rule it breaks and
+  where the code belongs. No findings — say so in one line.
+
+### Handling findings
+
+The same for both agents:
+
+- verify each one yourself in the code; an agent's report is an opinion, not a
   fact;
 - send confirmed ones to the implementation agent (`SendMessage`, load it via
   `ToolSearch`): it has the context. Even small things go through it;
@@ -346,23 +410,9 @@ Handling findings:
   changed in one place and forgotten in the other), and what the fix costs (lines,
   whether behavior changes). Without a "yes", don't fix it.
 
-### Checks — once, after all implementation
-
-When implementation and review fixes are done (for a multi-step ticket — all
-steps), the implementation agent (`SendMessage`) runs once, with the project's
-commands (scripts, README), for each affected part — the frontend and the backend:
-
-- the linter with autofix on the changed files, the type check, the full test suite.
-  Separate pre-existing errors from ours;
-- "the test fails without the fix" — by mutation, only for the key tests (one per
-  example from §1): revert the fix, confirm the test fails, restore the fix.
-
-On failure the same agent fixes it, rerunning only what failed plus the type check.
-The report is the check numbers. Then §4a.
-
 ## 4a · Browser check — when possible
 
-The check comes after the review, its fixes and the checks (§4), before the report.
+The check comes after §4, its fixes and their checks, before the report.
 It doesn't replace tests: it shows that the change works in the live app. A change
 with no visible effect in the browser — skip this step and say so in the report.
 
@@ -377,7 +427,8 @@ not the user's own browser.
    to the main copy's backend.
 2. **Ports** — free ones, not those the main copy uses (check that nothing listens on
    them). Set the ports and the backend address for the frontend via environment
-   variables in the start command; don't edit env files. If the frontend can't be
+   variables in the start command — in this repo `BACKEND_PORT` and
+   `FRONTEND_PORT`; don't edit env files. If the frontend can't be
    pointed at the worktree's backend without changing code or env files — skip the
    check and put the reason in the report.
 3. **Migrations.** The env files are shared, so the database is shared with the main
@@ -426,7 +477,7 @@ If the agent returned "sign-in needed" — ask the user to sign in to the app in
 built-in browser at the ticket's address, then repeat the check.
 
 If something doesn't work in the app — it's a finding. To the implementation agent
-for a fix, then "Checks" from §4 and a repeat of this step.
+for a fix, then "Checks" from §3 and a repeat of this step.
 
 ## 5 · Report → STOP
 
@@ -444,10 +495,11 @@ implementation agent's list of outdated docs:
 One message in plain words, in the same order as §1:
 
 1. What was done — on the same examples from §1.
-2. What the review found and what became of it. Findings outside the diff (§4) — as
+2. What the review and the architecture check found and what became of it.
+   Findings outside the diff (§4) — as
    the question "fix this place too?" with the reason, not a line "deliberately left
    alone".
-3. Checks: numbers for tests, type check, linter.
+3. Checks: numbers for tests, type check, linter and formatter.
 4. Browser (§4a): which scenarios were checked and what the app shows; what wasn't
    checked and why; console and network errors; created `Test` items. If the check
    was skipped — why, and how to check it yourself.
@@ -468,7 +520,7 @@ applies to this ticket, not to the next ones.
 1. `git -C <worktree> status --short`: only the ticket's files in the worktree —
    the changes in `docs/` count as the ticket's files. Don't commit stray files
    (agent drafts, logs) — remove them or ask.
-2. Commit to the ticket's branch per `AGENTS.md`, "Commits", in English. The type
+2. Commit to the ticket's branch per `AGENTS.md`, in English. The type
    matches the branch prefix (§2): `fix(scope): …` for a bug, `feat(scope): …` for
    a feature. The body:
    - bug — the cause and how the fix removes it: the commit is the only record of

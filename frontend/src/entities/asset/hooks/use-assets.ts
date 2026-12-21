@@ -7,9 +7,9 @@ import { fetchAssets } from '../api/fetch-assets';
 // list shows them, an asset's page reads its asset from them, and the
 // watchlist in the header finds its tickers among them, so all three
 // share this one query, its cache, retries and refetches:
-// docs/stages/08.1-asset-page.md, "The asset comes from the list's answer".
-// TanStack Query's defaults stay, its retries and its refetch on the
-// window's focus: docs/stages/07-asset-list.md, "TanStack Query's defaults".
+// docs/ARCHITECTURE.md, "Frontend: addresses". TanStack Query's defaults
+// stay, its retries and its refetch on the window's focus; the cost is the
+// wait through the retries before the error shows.
 export function useAssets() {
   return useQuery({
     queryKey: ['assets'],

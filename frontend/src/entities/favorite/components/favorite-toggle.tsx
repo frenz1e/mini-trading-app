@@ -1,7 +1,9 @@
 import { StarIcon } from 'lucide-react';
 
-import { toggleFavorite, useIsFavorite } from '@/entities/favorite';
 import { Button } from '@/shared/ui/button';
+
+import { useIsFavorite } from '../hooks/use-is-favorite';
+import { toggleFavorite } from '../store';
 
 // The star: a toggle button, pressed for a starred ticker, that stars the
 // ticker or removes its star. Its name stays the same either way, as a

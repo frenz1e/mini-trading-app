@@ -3,7 +3,7 @@ import { Profiler } from 'react';
 import type { Asset } from 'shared';
 import { afterEach, expect, test, vi } from 'vitest';
 
-import { livePrices } from '../socket';
+import { livePrices } from '../instance';
 import type { LatestTick } from '../types';
 import { useCurrentPrice } from './use-current-price';
 
