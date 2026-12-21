@@ -6,7 +6,7 @@ These rules are for code we write. Code that a library or tool generates or copi
 
 ## Project Docs
 
-Read `docs/PRODUCT.md` and `docs/ARCHITECTURE.md` before starting work. Consult `docs/ROADMAP.md` when planning or working on a roadmap stage.
+Before changing code, read the sections of `docs/ARCHITECTURE.md` that cover the area you change, and `docs/PRODUCT.md` when the task changes what the app does. Consult `docs/ROADMAP.md` when planning or working on a roadmap stage.
 
 | Doc | What it holds | Who changes it |
 |---|---|---|

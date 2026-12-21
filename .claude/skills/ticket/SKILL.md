@@ -271,13 +271,16 @@ It starts from scratch, so the brief must be self-contained:
 - the technical block from §1: for a bug — the cause and the point of failure, for a
   feature without a stage document — the architecture; key files with line numbers
   in every case;
+- the sections of `docs/ARCHITECTURE.md` that cover the change, by name: the agent
+  reads only those (`AGENTS.md`, "Project Docs"), so a rule from a section left out
+  doesn't reach it;
 - **the working folder** — the absolute path to the worktree: work only there;
 - rules: follow `AGENTS.md`; don't commit, stash or switch branches; don't run dev
   servers, builds, deploys, or migrations against the real database; don't install
   new dependencies or edit env files — if needed, come back with a question; don't
   edit the docs in `docs/` — the main session keeps them; if they don't fit the
   code, that's the rule below;
-- code comments — English only (`AGENTS.md`, "Code Comments"), even when the ticket
+- code comments — English only (`AGENTS.md`, "Language"), even when the ticket
   and the brief are in another language. If you touch a non-English comment block —
   rewrite the whole block;
 - the rule "The plan doesn't fit the code" from the top of this file — into the
@@ -305,6 +308,8 @@ Brief:
 - the ticket; for a roadmap stage — the stage document (§2a); otherwise the chosen
   option, the examples from §1 and, for a feature, the architecture from the
   technical block of §1;
+- the sections of `docs/ARCHITECTURE.md` that cover the change, by name, the same
+  as in §3: the change is checked against them;
 - the ticket's diff: `git -C <worktree> diff HEAD` and new files from
   `git -C <worktree> status --short` (before the commit, `HEAD` is the base);
 - change nothing: read only. Don't run tests or checks — they come after the review
