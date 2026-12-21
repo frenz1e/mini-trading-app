@@ -123,10 +123,15 @@
   html {
     @apply font-sans;
     /*
-     * The sticky header's height, h-14 and its 1px border, in layout.tsx:
-     * keep in step. A focused element, such as a row reached by Shift+Tab, or
-     * one scrolled into view, stops below the header instead of under it.
+     * The sticky header's height in layout.tsx: its first row's h-14 and its
+     * 1px border, and while the watchlist's strip shows, the strip's h-10,
+     * which data-watchlist marks, in watchlist.tsx: keep in step. A focused
+     * element, such as a row reached by Shift+Tab, or one scrolled into
+     * view, stops below the header instead of under it.
      */
     scroll-padding-top: calc(var(--spacing) * 14 + 1px);
+  }
+  html:has([data-watchlist]) {
+    scroll-padding-top: calc(var(--spacing) * 24 + 1px);
   }
 }

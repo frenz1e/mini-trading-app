@@ -3,6 +3,7 @@ import type { Asset } from 'shared';
 
 import { useAssets } from '@/entities/asset';
 import { useCurrentPrice } from '@/entities/live-price';
+import { WatchlistToggle } from '@/features/watchlist';
 import { NotFoundPage } from '@/pages/not-found-page';
 import { formatPrice } from '@/shared/lib/format-price';
 import { Button } from '@/shared/ui/button';
@@ -39,7 +40,15 @@ export function AssetDetailPage() {
   return (
     <div className="flex flex-col gap-4">
       <div className="flex flex-col gap-1">
-        <h1 className="text-2xl font-semibold tracking-tight">{symbol}</h1>
+        {/*
+          The star comes once the asset is known, after the ticker, so the
+          ticker stays where it is. It is 32 px tall, the heading's line, so
+          nothing below moves either.
+        */}
+        <div className="flex items-center gap-2">
+          <h1 className="text-2xl font-semibold tracking-tight">{symbol}</h1>
+          {asset !== undefined && <WatchlistToggle symbol={asset.symbol} />}
+        </div>
         {asset !== undefined && (
           <p className="text-muted-foreground">{asset.name}</p>
         )}

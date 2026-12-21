@@ -1,10 +1,10 @@
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { createMemoryRouter } from 'react-router';
 import { RouterProvider } from 'react-router/dom';
 import { afterEach, expect, test, vi } from 'vitest';
 
-import { livePrices } from '@/entities/live-price';
 import { fakeAsset } from '@/test/fixtures';
+import { spyOnHolds } from '@/test/held-tickers';
 
 import { AssetList } from './asset-list';
 
@@ -24,39 +24,58 @@ const rowHeight = 56;
 const overscan = 8;
 
 // The indexes of the rows that should be rendered with the window scrolled
-// to `scrollY`: those the window shows, and 8 more each way.
-function expectedRows(scrollY: number): number[] {
-  const firstShown = Math.floor(scrollY / rowHeight);
-  const lastShown = Math.ceil((scrollY + window.innerHeight) / rowHeight) - 1;
+// to `scrollY` and the list starting `listTop` px down the page: those the
+// window shows, and 8 more each way.
+function expectedRows(scrollY: number, listTop = 0): number[] {
+  const firstShown = Math.floor((scrollY - listTop) / rowHeight);
+  const lastShown =
+    Math.ceil((scrollY + window.innerHeight - listTop) / rowHeight) - 1;
   const first = Math.max(firstShown - overscan, 0);
   const last = Math.min(lastShown + overscan, count - 1);
   return Array.from({ length: last - first + 1 }, (_, row) => first + row);
 }
 
-// Counts the holders of each ticker in place of the live prices' hold, and
-// gives a function that returns the tickers held now, sorted.
-function spyOnHolds() {
-  const holds = new Map<string, number>();
-  vi.spyOn(livePrices, 'hold').mockImplementation((symbol) => {
-    holds.set(symbol, (holds.get(symbol) ?? 0) + 1);
-    let released = false;
-    return () => {
-      if (!released) {
-        released = true;
-        holds.set(symbol, (holds.get(symbol) ?? 0) - 1);
-      }
-    };
-  });
-  return () =>
-    [...holds]
-      .filter(([, holders]) => holders > 0)
-      .map(([symbol]) => symbol)
-      .sort();
-}
-
 function scrollWindowTo(scrollY: number) {
   vi.stubGlobal('scrollY', scrollY);
   fireEvent.scroll(window);
+}
+
+// jsdom has no ResizeObserver. Stubs one whose observers are told of a
+// resize of an element they observe when the returned function is called
+// with it, as the browser tells them after a layout. Restored by
+// `vi.unstubAllGlobals`.
+function stubResizeObserver() {
+  const observers = new Set<FakeResizeObserver>();
+  class FakeResizeObserver implements ResizeObserver {
+    readonly #callback: ResizeObserverCallback;
+    readonly #targets = new Set<Element>();
+    constructor(callback: ResizeObserverCallback) {
+      this.#callback = callback;
+      observers.add(this);
+    }
+    observe(target: Element) {
+      this.#targets.add(target);
+    }
+    unobserve(target: Element) {
+      this.#targets.delete(target);
+    }
+    disconnect() {
+      this.#targets.clear();
+    }
+    resized(target: Element) {
+      if (this.#targets.has(target)) {
+        this.#callback([], this);
+      }
+    }
+  }
+  vi.stubGlobal('ResizeObserver', FakeResizeObserver);
+  return (target: Element) => {
+    act(() => {
+      for (const observer of observers) {
+        observer.resized(target);
+      }
+    });
+  };
 }
 
 // The rendered rows are exactly `indexes`, each showing its own asset, at
@@ -105,4 +124,35 @@ test('with 1,000 assets, only the rows of the window and the overscan are render
 
   scrollWindowTo(0);
   expectRendered(expectedRows(0), held);
+});
+
+test('when the content above the list changes height after it mounts, the list measures where it starts again, and the rows rendered, holding their tickers, follow it', () => {
+  const held = spyOnHolds();
+  const resized = stubResizeObserver();
+  const router = createMemoryRouter([
+    { path: '/', element: <AssetList assets={assets} /> },
+  ]);
+  render(<RouterProvider router={router} />);
+  const list = screen.getByRole('list');
+  // The content above the list, which jsdom does not lay out: the list
+  // tells where it starts in the window from it.
+  let above = 0;
+  vi.spyOn(list, 'getBoundingClientRect').mockImplementation(
+    () => new DOMRect(0, above - window.scrollY, 0, count * rowHeight),
+  );
+  scrollWindowTo(500 * rowHeight);
+  expectRendered(expectedRows(500 * rowHeight), held);
+
+  // 300 px of content come above the list, and the page grows with them.
+  above = 300;
+  resized(document.body);
+  expect(expectedRows(500 * rowHeight, above)).not.toStrictEqual(
+    expectedRows(500 * rowHeight),
+  );
+  expectRendered(expectedRows(500 * rowHeight, above), held);
+
+  // They go again.
+  above = 0;
+  resized(document.body);
+  expectRendered(expectedRows(500 * rowHeight), held);
 });

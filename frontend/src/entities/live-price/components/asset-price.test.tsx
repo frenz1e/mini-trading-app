@@ -2,12 +2,12 @@ import { act, render, screen } from '@testing-library/react';
 import { Profiler } from 'react';
 import { afterEach, expect, test } from 'vitest';
 
-import { livePrices } from '@/entities/live-price';
 import { fakeAsset } from '@/test/fixtures';
 
+import { livePrices } from '../socket';
 import { AssetPrice } from './asset-price';
 
-// The cell reads the app's instance, which never connects in tests: a test
+// The price reads the app's instance, which never connects in tests: a test
 // sets its store directly.
 afterEach(() => {
   livePrices.store.setState(livePrices.store.getInitialState(), true);

@@ -185,13 +185,16 @@ Done when:
 
 ## 9 · Watchlist
 
+Details: [stages/09-watchlist.md](stages/09-watchlist.md)
+
 Depends on: Asset list, Asset page.
 
 Done when:
 
 - An asset can be starred and unstarred, both in the list and on its detail page.
-- The list can be narrowed down to starred assets only, with a clear message when
-  there are none.
+- A strip under the header shows the starred assets with their live prices on
+  every screen, each leading to its page; it is hidden while the watchlist is
+  empty.
 - The watchlist survives a page reload.
 
 ## 10 · Polish
