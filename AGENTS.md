@@ -6,7 +6,7 @@ These rules are for code we write. Code that a library or tool generates or copi
 
 ## Project Docs
 
-Read `docs/PRODUCT.md` and `docs/ARCHITECTURE.md` before starting work. Consult `docs/ROADMAP.md` when planning or working on a roadmap stage.
+Before changing code, read the sections of `docs/ARCHITECTURE.md` that cover the area you change, and `docs/PRODUCT.md` when the task changes what the app does. Consult `docs/ROADMAP.md` when planning or working on a roadmap stage.
 
 | Doc | What it holds | Who changes it |
 |---|---|---|
@@ -54,7 +54,7 @@ Do not assume a single search caught everything. After the change, run the typec
 
 ## File Structure
 
-Keep concerns in separate files. In a feature or component directory, code goes where this table puts it. Create a file only when it has content.
+Keep concerns in separate files. In a feature or component directory, code goes where this table puts it. Create a file only when it has content. The table picks the file inside a directory; which directory, layer or module the code belongs to follows the project's architecture (`docs/ARCHITECTURE.md`), by the code's purpose rather than by how many places use it.
 
 | Layer | File | Contents |
 |---|---|---|
@@ -75,7 +75,7 @@ Keep concerns in separate files. In a feature or component directory, code goes 
 - **"Does naming a value explain a non-obvious rule or keep related uses in sync?"** → use a local constant in the owning file
 - **"Is the constant shared across files, or is the configuration/map substantial enough to obscure the component?"** → consider `constants.ts`; extraction must provide real value. The number of local constants alone is not a reason to move them or to split the file.
 - **"Is it a style imported by another file?"** → `styles.ts`
-- **"Is it a pure function with no React?"** → `utils.ts` next to the code that uses it. First check that the helper should exist at all: a trivial expression stays inline (see "Fewer abstractions, direct code"). Move it to a shared location only when other directories use it.
+- **"Is it a pure function with no React?"** → `utils.ts` next to the code that uses it. First check that the helper should exist at all: a trivial expression stays inline (see "Fewer abstractions, direct code"). A domain rule goes to the module that owns its domain, even with one caller; any other helper moves to a shared location only when other directories use it.
 - **"Is it a custom hook?"** → `hooks/use-{name}.ts`. Whether to extract a hook at all is decided by "Fewer abstractions, direct code".
 - **"Is it a component of a feature?"** → `components/{name}.tsx` inside the feature, even when it is the feature's only one. The feature's root holds its logic, types, constants and `index.ts`, so what the feature does reads apart from what it shows.
 - **"Is it a visual sub-piece of a larger component?"** → `components/{name}.tsx`. A small private piece used only by its parent may stay in the parent file, unexported.

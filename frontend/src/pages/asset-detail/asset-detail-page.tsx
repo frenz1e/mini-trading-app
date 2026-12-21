@@ -3,6 +3,7 @@ import type { Asset } from 'shared';
 
 import { useAssets } from '@/entities/asset';
 import { useCurrentPrice } from '@/entities/live-price';
+import { PriceChart } from '@/features/price-chart';
 import { NotFoundPage } from '@/pages/not-found-page';
 import { formatPrice } from '@/shared/lib/format-price';
 import { Button } from '@/shared/ui/button';
@@ -74,6 +75,8 @@ export function AssetDetailPage() {
           </Button>
         </div>
       )}
+      {/* Keyed by the ticker: another asset opens on 1D. */}
+      {asset !== undefined && <PriceChart key={asset.symbol} asset={asset} />}
     </div>
   );
 }

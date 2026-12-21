@@ -7,8 +7,9 @@ export function answer(body: unknown, status = 200): () => Promise<Response> {
 }
 
 // jsdom has no backend: every request gets what `respond` gives, until a
-// test changes it. Restored by `vi.unstubAllGlobals`.
-export function stubFetch(respond: () => Promise<Response>) {
+// test changes it. `respond` may read the request, as a stub that answers
+// by address does. Restored by `vi.unstubAllGlobals`.
+export function stubFetch(respond: typeof fetch) {
   const fetchMock = vi.fn<typeof fetch>(respond);
   vi.stubGlobal('fetch', fetchMock);
   return fetchMock;
