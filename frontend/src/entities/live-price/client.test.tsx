@@ -2,9 +2,11 @@ import { render } from '@testing-library/react';
 import { StrictMode, useEffect } from 'react';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 
+import { FakeSocket } from '@/test/fake-socket';
+
 import { createLivePrices } from './client';
 import { PUBLISH_INTERVAL_MS } from './constants';
-import { connectedClient, FakeSocket } from './test-helpers';
+import { connectedClient } from './test-helpers';
 import type { LivePrices, LivePricesState } from './types';
 
 // Moves the clock past the store's interval and to the next frame, by when

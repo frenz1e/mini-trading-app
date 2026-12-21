@@ -13,6 +13,11 @@ import { fakeAsset } from '@/test/fixtures';
 
 import { AssetDetailPage } from './asset-detail-page';
 
+// The asset's part of the page alone. The price history under it holds the
+// ticker too, and has placeholders and a status of its own: its tests are
+// in asset-detail-page.history.test.tsx.
+vi.mock('@/features/price-chart', () => ({ PriceChart: () => null }));
+
 // The price reads the app's live prices, which never connect in tests: a
 // test sets their store directly.
 afterEach(() => {

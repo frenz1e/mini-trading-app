@@ -6,9 +6,10 @@
 /*
  * The theme of the app. Every colour is one of the variables below, defined
  * for both themes under the same names: shadcn's names, plus `up` and `down`
- * for a price that went up or down. Components use them through Tailwind
- * (`bg-background`, `text-up`), never Tailwind's palette colours, so a change
- * of the palette is made here alone.
+ * for a price that went up or down, and the chart's own, `--chart-*`.
+ * Components use them through Tailwind (`bg-background`, `text-up`), the
+ * chart by reading its own from the document, never Tailwind's palette
+ * colours, so a change of the palette is made here alone.
  *
  * - Surfaces and text are cool greys.
  * - `primary` is the one accent colour: links, focus rings (`ring`) and
@@ -88,6 +89,22 @@
   --ring: oklch(0.47 0.217 262);
   --up: oklch(0.5 0.137 150);
   --down: oklch(0.49 0.199 27);
+
+  /*
+   * The price chart's colours, which its library reads as they are: it
+   * parses hex and rgba(), not oklch. They repeat the theme's in that
+   * notation, so a change of the palette changes them too. The line and its
+   * fill take the change's direction, `flat` the text colour at zero; the
+   * axis text is `muted-foreground`, the grid `border`.
+   */
+  --chart-up: #027835;
+  --chart-up-fill: rgba(2, 120, 53, 0.15);
+  --chart-down: #b70212;
+  --chart-down-fill: rgba(183, 2, 18, 0.15);
+  --chart-flat: #020618;
+  --chart-flat-fill: rgba(2, 6, 24, 0.15);
+  --chart-axis: #53647e;
+  --chart-grid: #e2e8f0;
 }
 
 .dark {
@@ -111,6 +128,15 @@
   --ring: oklch(0.72 0.147 255);
   --up: oklch(0.78 0.2 150);
   --down: oklch(0.72 0.174 22);
+
+  --chart-up: #31d96d;
+  --chart-up-fill: rgba(49, 217, 109, 0.15);
+  --chart-down: #ff7172;
+  --chart-down-fill: rgba(255, 113, 114, 0.15);
+  --chart-flat: #f8fafc;
+  --chart-flat-fill: rgba(248, 250, 252, 0.15);
+  --chart-axis: #90a1b9;
+  --chart-grid: rgba(255, 255, 255, 0.1);
 }
 
 @layer base {

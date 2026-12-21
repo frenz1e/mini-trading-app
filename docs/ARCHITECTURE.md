@@ -194,7 +194,9 @@ does not exist, 400 `INVALID_REQUEST` for a request Fastify rejects, and 500
   `interval` from the response. The simulator aligns candles to the Unix
   epoch and each interval divides the next, so longer candles contain
   whole shorter ones. The simulator keeps `window / interval` candles,
-  including the open one, and drops the oldest when a new candle opens.
+  including the open one, and drops the oldest when a new candle opens. A
+  client that extends a history with ticks keeps its length the same way, or
+  the change over the period drifts from the period.
 
 | Period | Window | Candle interval |
 |---|---|---|
@@ -237,17 +239,20 @@ does not exist, 400 `INVALID_REQUEST` for a request Fastify rejects, and 500
 - After a stall the server emits one tick per skipped shortest candle
   and one at the current time. This keeps connected clients in sync with
   history without replaying a burst at the full live rate.
-- The planned chart must process every tick newer than the history's
-  `asOf`. Using only the store's latest price could lose a high or low. A tick
-  before `last.time + interval` updates the last candle: close becomes its
-  price, and high and low widen to it. A later tick opens the candle at
+- The chart, a line of closes, processes every tick newer than the
+  history's `asOf`. An interval's close is its last tick, which the
+  store's latest price can skip at the interval's end. A tick before
+  `last.time + interval` updates the last candle: close becomes its price,
+  and high and low widen to it. A later tick opens the candle at
   `last.time + n × interval` that contains it, with open, high, low and close
   at its price.
 - One ticker subscription serves prices and all chart periods. Use the
   same pure `applyTick` function from `shared` for server history and
-  live chart updates. It returns one candle to replace or append, avoiding
-  a copy of the entire series per tick. The caller skips ticks at or
-  before `asOf` so a repeated tick cannot roll back the close.
+  live chart updates. It returns one candle to replace or append, so the
+  backend changes its series in place; the frontend's cache is immutable,
+  so its fold copies the array but keeps the candles it does not change.
+  The caller skips ticks at or before `asOf` so a repeated tick cannot
+  roll back the close.
 - A known limit of the contract: it orders a ticker's ticks by time, and
   while connected the stream has no gaps. The simulator guarantees both; a
   real feed does not, as trades share a millisecond or arrive late. Such a
@@ -264,8 +269,15 @@ does not exist, 400 `INVALID_REQUEST` for a request Fastify rejects, and 500
   current price and the live candle both ignore it, as described above.
 - Subscribing to an asset twice, or unsubscribing from one that is not
   subscribed, changes nothing.
-- The server never replays missed ticks. After a reconnect, refetch any
-  active chart history to recover highs and lows the latest price cannot show.
+- The server never replays missed ticks, so a history built before a
+  subscription takes effect misses the ticks in between. A chart requests
+  its history once a tick of the ticker has come since the subscribe, which
+  the latest tick sent on subscribe ensures, and lays over it the ticks that
+  came meanwhile. After a reconnect it requests the history again the same
+  way, for the closes of the intervals that ended meanwhile. A known limit:
+  a ticker released and held again within one round trip can take a tick
+  still in flight from the old subscription for the proof; telling them
+  apart needs the server to acknowledge a subscribe.
 
 ## The `@/` alias
 
@@ -304,16 +316,23 @@ regardless of code size or number of callers.
 - `app/` — startup, providers, routes and layout.
 - `pages/` — one slice per screen, named after the screen (`asset-list`).
   Pages read route parameters and entity data, combine features and handle
-  screen-specific UI such as loading states and retries.
-- `features/` — one slice per self-contained piece of product
-  functionality: its related user actions, its UI and its own state
-  (`toggle-theme`, `watchlist`). A feature may use several entities. A
-  single button can implement a feature.
+  screen-specific UI such as the loading states and retries of the screen's
+  own data.
+- `features/` — one slice per user capability, named after it. Switching
+  the theme (`toggle-theme`) takes a single button. Viewing price history
+  (`price-chart`) includes selecting a period, loading the series, keeping
+  it live, handling retries, drawing the chart and showing the change.
+  These parts change together and stay in one feature. A feature is where
+  entities meet: a capability that needs two entities joins them in its
+  feature, as `price-chart` takes the history from `price-history` and the
+  ticks from `live-price`.
 - `entities/` — one slice per domain concept, named in the singular
-  (`asset`, `live-price`). It contains the data, operations, domain rules
-  and UI independent of a particular screen. State moves out of a feature
-  into an entity only when it becomes a domain responsibility of its own,
-  shared by several features.
+  (`asset`, `live-price`, `price-history`). It contains the data,
+  operations, domain rules and UI independent of a particular screen.
+  Entities know nothing of each other. A concept is an entity of its own
+  when it has its own address, contract, cache and rules, as the price
+  history has next to the live price; otherwise it stays in the entity it
+  belongs to.
 - `shared/` — UI components, browser settings, formatting and HTTP utilities
   independent of the domain. The import `shared` refers to the workspace
   package with the API contract. `@/shared` refers to frontend code.
@@ -332,12 +351,15 @@ features.
 - Put `*-page.tsx` at the root of the page slice. A standalone page can be
   a single file. Use `components/` for child components of a page and for
   all components of features and entities.
-- Entity HTTP reads use `fetch<Resource>` in `api/fetch-<resource>.ts`.
+- An entity's HTTP reads use `fetch<Resource>` in `api/fetch-<resource>.ts`.
   Pass the endpoint, schema and abort signal to the shared HTTP client.
   Reserve `get*` for synchronous reads.
-- Entity query hooks in `hooks/use-*.ts` define query keys and cache policy.
-  TanStack Query caches HTTP responses. The asset slice exports `useAssets`
-  and keeps `fetchAssets` private.
+- Query hooks in `hooks/use-*.ts` define query keys and cache policy.
+  TanStack Query caches HTTP responses. A query hook lives in the entity
+  that owns the data, as `useAssets` serves both screens. When its cache
+  policy and loading exist for one feature, the feature keeps the hook and
+  the entity exports only the request and its rules: the price history's
+  query waits for ticks and takes them in, so it lives in `price-chart`.
 - Domain stores and their factories go in the entity's `store.ts`. Queries,
   stores and selectors return data and statuses. Components handle local
   UI state, text, formatting and styles.
@@ -406,9 +428,9 @@ features.
 
 - Every colour is a CSS variable in `frontend/src/index.css`, defined for the
   light and the dark theme under the same names: shadcn's, plus `up` and `down`
-  for a price that went up or down. Components use them through Tailwind
-  (`bg-background`, `text-up`) and never Tailwind's palette colours, so the
-  palette and the dark theme change in one place.
+  for a price that went up or down, and the chart's own. Components use them
+  through Tailwind (`bg-background`, `text-up`) and never Tailwind's palette
+  colours, so the palette and the dark theme change in one place.
 - Text meets WCAG AA on every surface it is shown on, in both themes, and every
   colour lies inside sRGB, so the contrast does not depend on how a browser maps
   a wider colour to the screen.
@@ -436,6 +458,11 @@ features.
   another tab sees a new pick on its next load.
 - Code that needs a colour as a value, such as the chart, reads the variable
   from the document and reads it again when the theme changes.
+- The chart library parses no `oklch`, so the chart has variables of its
+  own, in hex and `rgba()`, for both themes. They repeat colours of the
+  theme in another notation: a change of the palette changes them too.
+  Rejected: converting `oklch` through a canvas, code to turn values we
+  write ourselves into another notation.
 
 ## Frontend: live prices
 
@@ -445,7 +472,9 @@ features.
   React. Importing never connects, so tests that render the app open no
   connection. Each client creates its own vanilla Zustand store. Only the
   socket module creates the application instance, so tests can build
-  independent clients without sharing prices or subscriptions.
+  independent clients without sharing prices or subscriptions. A test of
+  code that uses the app's instance gives it a fake socket by mocking
+  socket.io-client's `io`.
 - The connect stays in the entry. Because the entry imports the instance,
   an edit of the instance in development reaches the entry, and Vite reloads
   the page, which closes the old connection. With the connect in a
@@ -453,7 +482,8 @@ features.
   instance without a reload, and the old connection would stay open next to
   the new one. Moving the connect needs, in the same change, a
   hot-replacement handler that closes the old connection.
-- Screens never touch the socket. Only mounted price components hold
+- Screens never touch the socket. Only mounted price components, and a
+  chart's history while it is shown or loads, hold
   tickers. In the list this limits subscriptions and tick-driven renders
   to price cells in the window and overscan. Fixed 56 px rows avoid
   measuring each row. Eight extra rows on either side usually receive a
@@ -482,15 +512,42 @@ features.
   Zustand selectors re-render only affected prices. Keep the previous
   distinct price in the store so a virtualised cell still knows the
   direction when it remounts.
-- The planned chart takes every tick apart from the store, so the price on
-  its page may lag the last candle by up to the interval. Rejected: drawing
-  the chart at the store's update to keep the two equal; the lag is brief
-  and catches up.
+- The live-price entity also offers `subscribeToTicks` for consumers that
+  need every accepted tick. It reports readiness and disconnects on the
+  same subscription. Callbacks run synchronously and must not throw.
 - A screen reads an asset's price only through `useCurrentPrice`, which
   picks the price with the latest time from the asset's HTTP answer and the
   store, and the previous price, as "The current price" says. A component
   keeps no copy of a price in its state. HTTP answers stay in TanStack Query
   and are never copied into the store.
+
+## Frontend: price history
+
+- The detail page passes the resolved asset to `PriceChart` and keys it
+  by ticker. The feature owns the selected period, initially 1D. It reads
+  the displayed price through `useCurrentPrice` for the change and the
+  line colour. The chart receives every tick so it preserves the close at
+  each interval boundary. The displayed price can lag the line by one
+  publication interval. Price ticks leave the period buttons untouched.
+- One query per ticker and period holds the rolling history. While the
+  chart is shown, one listener updates every valid cached period of its
+  ticker. Switching periods keeps that listener. Closing the chart
+  invalidates the histories because they will miss subsequent ticks, even
+  if a price cell keeps the ticker subscribed.
+- A query stays fresh until a gap. On disconnect the feature cancels
+  pending loads before invalidating the histories, since TanStack Query
+  otherwise reuses an unfinished first load. Invalid histories remain
+  visible and receive no ticks. Active periods reload once ticks resume.
+  Inactive periods reload when opened.
+- Each pending history request buffers up to 1,000 ticks to replay over the
+  response. At the simulator's peak rate this covers over a minute. If the
+  buffer fills and another tick arrives, the feature aborts the stale
+  request and lets the normal query retry policy fetch a new snapshot.
+  Dropping individual ticks could lose a candle's final close.
+- Unchanged candles keep their references through tick updates and TanStack
+  Query's structural sharing on refresh. The chart updates just the last
+  point when its time and all prior candles are unchanged. A shifted window
+  or a change to earlier candles requires a full redraw.
 
 ## Frontend: the watchlist
 

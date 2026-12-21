@@ -1,4 +1,5 @@
 export { AssetPrice } from './components/asset-price';
 export { ConnectionIndicator } from './components/connection-indicator';
 export { useCurrentPrice } from './hooks/use-current-price';
-export { livePrices } from './socket';
+export { livePrices, subscribeToTicks } from './socket';
+export type { PricePoint } from './types';
