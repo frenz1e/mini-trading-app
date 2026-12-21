@@ -6,7 +6,7 @@ afterEach(() => {
   localStorage.clear();
 });
 
-test('with localStorage blocked, reading it throwing, the star still adds the ticker to the watchlist and removes it, with no error', async () => {
+test('with localStorage blocked, reading it throwing, the star still stars the ticker and removes its star, with no error', async () => {
   vi.spyOn(window, 'localStorage', 'get').mockImplementation(() => {
     throw new DOMException('The operation is insecure.', 'SecurityError');
   });
@@ -20,11 +20,11 @@ test('with localStorage blocked, reading it throwing, the star still adds the ti
   onTestFinished(() => {
     window.removeEventListener('error', windowError);
   });
-  // The watchlist's store reaches for localStorage as its module loads, as
+  // The favourites' store reaches for localStorage as its module loads, as
   // on a page load: loaded afresh, with the storage blocked.
   vi.resetModules();
-  const { WatchlistToggle } = await import('./watchlist-toggle');
-  render(<WatchlistToggle symbol="AAPL" />);
+  const { FavoriteToggle } = await import('./favorite-toggle');
+  render(<FavoriteToggle symbol="AAPL" />);
 
   const star = screen.getByRole('button', { name: 'Favorite AAPL' });
   expect(star.getAttribute('aria-pressed')).toBe('false');

@@ -4,7 +4,7 @@ import { afterEach, expect, test, vi } from 'vitest';
 import { AssetPrice, livePrices } from '@/entities/live-price';
 import { answer, stubFetch } from '@/test/fetch';
 import { fakeAsset } from '@/test/fixtures';
-import { saveWatchlistInAnotherTab } from '@/test/watchlist';
+import { saveFavoritesInAnotherTab } from '@/test/favorites';
 
 import { renderWatchlist } from '../test-helpers';
 import { Watchlist } from './watchlist';
@@ -76,7 +76,7 @@ function colour(price: HTMLElement) {
 }
 
 afterEach(() => {
-  saveWatchlistInAnotherTab([]);
+  saveFavoritesInAnotherTab([]);
   localStorage.clear();
   livePrices.store.setState(livePrices.store.getInitialState(), true);
   vi.unstubAllGlobals();
@@ -94,7 +94,7 @@ test("a tick changes its item's price and re-renders that price alone: not its i
       ],
     }),
   );
-  saveWatchlistInAnotherTab(['AAPL', 'MSFT', 'NVDA']);
+  saveFavoritesInAnotherTab(['AAPL', 'MSFT', 'NVDA']);
   renderWatchlist();
   const items = await within(
     screen.getByRole('navigation', { name: 'Watchlist' }),

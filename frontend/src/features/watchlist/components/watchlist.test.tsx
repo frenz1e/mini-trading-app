@@ -1,19 +1,19 @@
-import { fireEvent, screen, within } from '@testing-library/react';
+import { act, fireEvent, screen, within } from '@testing-library/react';
 import { afterEach, expect, test, vi } from 'vitest';
 
+import { toggleFavorite } from '@/entities/favorite';
 import { FailedRefetch } from '@/test/failed-refetch';
+import { savedFavorites, saveFavoritesInAnotherTab } from '@/test/favorites';
 import { answer, pendingRequest, stubFetch } from '@/test/fetch';
 import { fakeAsset } from '@/test/fixtures';
 import { spyOnHolds } from '@/test/held-tickers';
-import { saveWatchlistInAnotherTab, savedWatchlist } from '@/test/watchlist';
 
 import { renderWatchlist, STRIP_WIDTH } from '../test-helpers';
-import { WatchlistToggle } from './watchlist-toggle';
 
 afterEach(() => {
-  // The watchlist lives in the app's one store for the whole file: empty
+  // The favourites live in the app's one store for the whole file: empty
   // after each test.
-  saveWatchlistInAnotherTab([]);
+  saveFavoritesInAnotherTab([]);
   localStorage.clear();
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
@@ -27,7 +27,7 @@ function queryWatchlist() {
   return screen.queryByRole('navigation', { name: 'Watchlist' });
 }
 
-test("the strip shows the watchlist's assets in the order they were added, each with its ticker and its price, linked to its page", async () => {
+test('the strip shows the starred assets in the order they were starred, each with its ticker and its price, linked to its page', async () => {
   stubFetch(
     answer({
       assets: [
@@ -37,18 +37,14 @@ test("the strip shows the watchlist's assets in the order they were added, each 
       ],
     }),
   );
-  renderWatchlist(
-    <>
-      <WatchlistToggle symbol="AAPL" />
-      <WatchlistToggle symbol="MSFT" />
-      <WatchlistToggle symbol="NVDA" />
-    </>,
-  );
+  renderWatchlist();
 
   // Not in the answer's order.
-  for (const symbol of ['NVDA', 'AAPL', 'MSFT']) {
-    fireEvent.click(screen.getByRole('button', { name: `Favorite ${symbol}` }));
-  }
+  act(() => {
+    for (const symbol of ['NVDA', 'AAPL', 'MSFT']) {
+      toggleFavorite(symbol);
+    }
+  });
 
   const strip = within(getWatchlist());
   const items = await strip.findAllByRole('listitem');
@@ -99,7 +95,7 @@ function scrollStripTo(scrollLeft: number) {
 }
 
 // The rendered items are exactly `indexes`, each showing its own asset, at
-// its place in the whole watchlist, and holding its ticker.
+// its place among all the starred, and holding its ticker.
 function expectRendered(indexes: number[], held: () => string[]) {
   const items = within(getWatchlist()).getAllByRole('listitem');
   expect(items.map((item) => item.getAttribute('aria-posinset'))).toStrictEqual(
@@ -115,10 +111,10 @@ function expectRendered(indexes: number[], held: () => string[]) {
   expect(held()).toStrictEqual(symbols);
 }
 
-test('with 1,000 tickers in the watchlist, only the items in view and the overscan are rendered and hold their tickers, the strip states their number and each item its position, and scrolling sideways changes the tickers held', async () => {
+test('with 1,000 tickers starred, only the items in view and the overscan are rendered and hold their tickers, the strip states their number and each item its position, and scrolling sideways changes the tickers held', async () => {
   const held = spyOnHolds();
   stubFetch(answer({ assets }));
-  saveWatchlistInAnotherTab(assets.map((asset) => asset.symbol));
+  saveFavoritesInAnotherTab(assets.map((asset) => asset.symbol));
   renderWatchlist();
 
   // The strip is as wide as every item, so it scrolls to the last.
@@ -147,37 +143,41 @@ test('with 1,000 tickers in the watchlist, only the items in view and the oversc
 test('with no tickers saved there is no strip, while the answer loads or after it comes; with tickers saved that the answer does not hold, the strip is there with no items, and the tickers stay saved', async () => {
   const { request, respond } = pendingRequest();
   stubFetch(request);
-  renderWatchlist(<WatchlistToggle symbol="MSFT" />);
+  renderWatchlist();
 
   expect(queryWatchlist()).toBeNull();
 
   respond(Response.json({ assets: [fakeAsset('AAPL'), fakeAsset('MSFT')] }));
   // Shown at once: by the saved tickers, not by the answer.
-  saveWatchlistInAnotherTab(['GONE']);
+  saveFavoritesInAnotherTab(['GONE']);
   const strip = getWatchlist();
   expect(within(strip).queryByRole('listitem')).toBeNull();
 
-  fireEvent.click(screen.getByRole('button', { name: 'Favorite MSFT' }));
+  act(() => {
+    toggleFavorite('MSFT');
+  });
   // The answer has come: MSFT's item shows.
   const items = await within(strip).findAllByRole('listitem');
   expect(
     items.map((item) => within(item).getByRole('link').getAttribute('href')),
   ).toStrictEqual(['/assets/MSFT']);
-  expect(localStorage.getItem('watchlist')).toBe(
-    savedWatchlist(['GONE', 'MSFT']),
+  expect(localStorage.getItem('favorites')).toBe(
+    savedFavorites(['GONE', 'MSFT']),
   );
 
-  fireEvent.click(screen.getByRole('button', { name: 'Favorite MSFT' }));
+  act(() => {
+    toggleFavorite('MSFT');
+  });
   expect(getWatchlist()).toBe(strip);
   expect(within(strip).queryByRole('listitem')).toBeNull();
-  expect(localStorage.getItem('watchlist')).toBe(savedWatchlist(['GONE']));
+  expect(localStorage.getItem('favorites')).toBe(savedFavorites(['GONE']));
 
-  saveWatchlistInAnotherTab([]);
+  saveFavoritesInAnotherTab([]);
   expect(queryWatchlist()).toBeNull();
 });
 
 test('with tickers saved, the strip is there with no items while the answer loads and after it fails: the page shows the loading and the error', async () => {
-  saveWatchlistInAnotherTab(['AAPL', 'MSFT']);
+  saveFavoritesInAnotherTab(['AAPL', 'MSFT']);
   const { request, respond } = pendingRequest();
   stubFetch(request);
   renderWatchlist(<FailedRefetch />);

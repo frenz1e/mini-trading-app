@@ -4,7 +4,7 @@ import type { Asset } from 'shared';
 import { useAssets } from '@/entities/asset';
 import { useCurrentPrice } from '@/entities/live-price';
 import { PriceChart } from '@/features/price-chart';
-import { WatchlistToggle } from '@/features/watchlist';
+import { FavoriteToggle } from '@/features/toggle-favorite';
 import { NotFoundPage } from '@/pages/not-found-page';
 import { formatPrice } from '@/shared/lib/format-price';
 import { Button } from '@/shared/ui/button';
@@ -48,7 +48,7 @@ export function AssetDetailPage() {
         */}
         <div className="flex items-center gap-2">
           <h1 className="text-2xl font-semibold tracking-tight">{symbol}</h1>
-          {asset !== undefined && <WatchlistToggle symbol={asset.symbol} />}
+          {asset !== undefined && <FavoriteToggle symbol={asset.symbol} />}
         </div>
         {asset !== undefined && (
           <p className="text-muted-foreground">{asset.name}</p>

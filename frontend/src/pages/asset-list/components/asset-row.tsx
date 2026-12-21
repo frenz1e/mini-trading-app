@@ -2,7 +2,7 @@ import { generatePath, Link } from 'react-router';
 import type { Asset } from 'shared';
 
 import { AssetPrice } from '@/entities/live-price';
-import { WatchlistToggle } from '@/features/watchlist';
+import { FavoriteToggle } from '@/features/toggle-favorite';
 
 // What a row shows: the star, then the ticker and the name, linked to the
 // asset's detail, and the price. The star and the link are siblings: a
@@ -12,7 +12,7 @@ import { WatchlistToggle } from '@/features/watchlist';
 export function AssetRow({ asset }: { asset: Asset }) {
   return (
     <div className="flex h-full items-center rounded-md pl-1.5 has-[a:hover]:bg-muted">
-      <WatchlistToggle symbol={asset.symbol} />
+      <FavoriteToggle symbol={asset.symbol} />
       <Link
         // The ticker as the answer has it. generatePath encodes it for the
         // path and React Router decodes it back, so tickers such as BRK.B

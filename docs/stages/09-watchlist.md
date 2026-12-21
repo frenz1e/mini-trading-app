@@ -36,7 +36,7 @@ live prices are in [Stage 6](06-live-prices.md), the list in
 - The list follows the header's height: when the strip appears or goes while
   the list is shown, the list measures again where it starts, so its rendered
   rows stay the ones in view.
-- The favourites are saved in localStorage under `watchlist` and are in
+- The favourites are saved in localStorage under `favorites` and are in
   place on the first render after a reload. A change made in another tab
   shows here at once.
 - A saved value that is not a list of tickers counts as no favourites. With
@@ -119,23 +119,27 @@ both are out of reach in practice.
 ### Tabs in sync
 
 Each tab writes its whole list, so two tabs would overwrite each other's
-stars. On the `storage` event for `watchlist` from another tab, or for a
+stars. On the `storage` event for `favorites` from another tab, or for a
 clear of the whole storage, which has no key, the store loads again from
 localStorage. Rejected: no sync, a star lost after a click in another tab.
 
 ### Where the code lives
 
-One slice, `features/watchlist`: the star, the strip and the state are one
-piece of functionality, and no other feature uses the state, so it is no
-entity. Its public API is the strip, placed by the layout under the header,
-and the star, placed by each page; the store and the strip's parts stay
-inside. One hook joins the answer's assets with the saved tickers, in their
-order, skipping the ones the answer does not hold.
+Three slices. `entities/favorite` owns the starred tickers: their order,
+starring, the saved value and the tabs in sync; its store stays inside,
+behind two hooks and `toggleFavorite`. `features/toggle-favorite` is the
+star, placed by each page. `features/watchlist` is the strip, placed by the
+layout under the header: one hook joins the answer's assets with the
+starred tickers, in their order, skipping the ones the answer does not hold.
 
-Rejected: the state in an entity with the star and the strip as two
-features, one functionality split three ways; the strip in `app/`, product
-logic in the frame of the app; a `widgets/` layer, a new layer for one
-component.
+Starring an asset and following the starred ones are two capabilities over
+one state. Features do not import each other, so the state lies below them.
+
+Rejected: one slice `features/watchlist` with the state, the star and the
+strip, two capabilities and domain state in a feature; the star as the
+entity's UI, a user action, which is a feature as the theme's toggle is;
+the strip in `app/`, product logic in the frame of the app; a `widgets/`
+layer, a new layer for one component.
 
 The coloured price moves from the list page to the live-price entity: the
 list and the strip show it the same way. A row's link and its star are
@@ -163,7 +167,7 @@ Tests:
    order.
 8. A saved value that is not a list of strings gives no favourites and no
    error; duplicates are dropped.
-9. A `storage` event for `watchlist` from another tab shows its favourites
+9. A `storage` event for `favorites` from another tab shows its favourites
    here.
 10. With localStorage blocked, reading it throwing, the stars still work,
     with no error.

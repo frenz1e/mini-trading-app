@@ -327,7 +327,7 @@ regardless of code size or number of callers.
   feature, as `price-chart` takes the history from `price-history` and the
   ticks from `live-price`.
 - `entities/` — one slice per domain concept, named in the singular
-  (`asset`, `live-price`, `price-history`). It contains the data,
+  (`asset`, `live-price`, `price-history`, `favorite`). It contains the data,
   operations, domain rules and UI independent of a particular screen.
   Entities know nothing of each other. A concept is an entity of its own
   when it has its own address, contract, cache and rules, as the price
@@ -337,12 +337,15 @@ regardless of code size or number of callers.
   independent of the domain. The import `shared` refers to the workspace
   package with the API contract. `@/shared` refers to frontend code.
 
-`features/watchlist` holds the starred tickers, the star and the strip of
-starred assets with their live prices: only the watchlist uses that state,
-so it is no entity. Its public API is the strip, which the layout places
-under the header, and the star, which each page places; the store stays
-inside the slice. `app/` holds no product UI of its own; it only places the
-features.
+The favourites take three slices. `entities/favorite` owns the starred
+tickers: their order, starring, the saved value and its sync between tabs.
+`features/toggle-favorite` is the star, which each page places.
+`features/watchlist` is the strip of starred assets with their live prices,
+where `favorite`, `asset` and `live-price` meet; the layout places it under
+the header. Starring an asset and following the starred ones are two
+capabilities over one state, and features do not import each other, so the
+state is an entity. `app/` holds no product UI of its own; it only places
+the features.
 
 ### Files and state
 
@@ -549,16 +552,19 @@ features.
   point when its time and all prior candles are unchanged. A shifted window
   or a change to earlier candles requires a full redraw.
 
-## Frontend: the watchlist
+## Frontend: favourites
 
-- The watchlist is the tickers the user starred, in the order added. A
-  Zustand store with `persist` keeps them in localStorage under `watchlist`,
-  in persist's own format. localStorage answers synchronously, so the stars
-  are right on the first render.
+- The favourites are the tickers the user starred, in the order starred.
+  In the `favorite` entity a Zustand store with `persist` keeps them in
+  localStorage under `favorites`, in persist's own format. localStorage
+  answers synchronously, so the stars are right on the first render.
+- The store stays inside the entity. Other slices read it through
+  `useIsFavorite` and `useFavoriteSymbols` and change it through
+  `toggleFavorite`.
 - A saved value counts only when its `symbols` is a list of strings;
-  duplicates are dropped. Anything else, nothing saved included, gives an
-  empty watchlist, as the theme ignores a value it does not know.
-- When reading localStorage throws, persist keeps the watchlist in memory
+  duplicates are dropped. Anything else, nothing saved included, gives no
+  favourites, as the theme ignores a value it does not know.
+- When reading localStorage throws, persist keeps the favourites in memory
   until the page closes and logs a warning on every change. A write that
   fails, a full storage or a `localStorage` that is `null` as in Firefox with
   storage switched off, throws from the click; the star still works in

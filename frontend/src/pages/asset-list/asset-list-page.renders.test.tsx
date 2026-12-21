@@ -2,7 +2,7 @@ import { act, screen, within } from '@testing-library/react';
 import { afterEach, expect, test, vi } from 'vitest';
 
 import { AssetPrice, livePrices } from '@/entities/live-price';
-import { WatchlistToggle } from '@/features/watchlist';
+import { FavoriteToggle } from '@/features/toggle-favorite';
 import { answer, stubFetch } from '@/test/fetch';
 import { fakeAsset } from '@/test/fixtures';
 
@@ -15,7 +15,7 @@ import { AssetRow } from './components/asset-row';
 // around a row also reports a render of the star and the price cell inside
 // it. Nothing is memoised, so a render of the page re-renders the list and is
 // recorded with it. The list renders each row's positioned item around the
-// row, so those are recorded with the list too. The star is the watchlist
+// row, so those are recorded with the list too. The star is the toggle-favorite
 // feature's and the price cell the live-price entity's, whose other exports
 // stay as they are.
 vi.mock('./components/asset-list', async (importOriginal) => {
@@ -33,10 +33,10 @@ vi.mock('@/entities/live-price', async (importOriginal) => {
     await importOriginal<typeof import('@/entities/live-price')>();
   return { ...original, AssetPrice: vi.fn(original.AssetPrice) };
 });
-vi.mock('@/features/watchlist', async (importOriginal) => {
+vi.mock('@/features/toggle-favorite', async (importOriginal) => {
   const original =
-    await importOriginal<typeof import('@/features/watchlist')>();
-  return { ...original, WatchlistToggle: vi.fn(original.WatchlistToggle) };
+    await importOriginal<typeof import('@/features/toggle-favorite')>();
+  return { ...original, FavoriteToggle: vi.fn(original.FavoriteToggle) };
 });
 
 // What rendered since the mocks were last cleared. A set: the price cell
@@ -44,7 +44,7 @@ vi.mock('@/features/watchlist', async (importOriginal) => {
 // the same render.
 function rendered() {
   const rows = vi.mocked(AssetRow).mock.calls;
-  const stars = vi.mocked(WatchlistToggle).mock.calls;
+  const stars = vi.mocked(FavoriteToggle).mock.calls;
   const prices = vi.mocked(AssetPrice).mock.calls;
   return new Set([
     ...vi.mocked(AssetList).mock.calls.map(() => 'list'),
